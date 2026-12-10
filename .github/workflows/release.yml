@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión X.Y.Z (vacío = contenido de VERSION)"
+        required: false
+        type: string
+      dry_run:
+        description: "Solo validar: no crea tag ni GitHub Release"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Resolve and validate version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-$(tr -d '[:space:]' < VERSION)}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versión inválida: '$version' (esperado X.Y.Z)"
+            exit 1
+          fi
+          manifest="$(python3 -c 'import tomllib; print(tomllib.load(open("MANIFEST.toml","rb"))["pack"]["version"])')"
+          if [[ "$manifest" != "$version" ]]; then
+            echo "::error::VERSION=$version no coincide con MANIFEST.toml=$manifest"
+            exit 1
+          fi
+          if git rev-parse --verify --quiet "v$version" >/dev/null; then
+            echo "::error::el tag v$version ya existe localmente"
+            exit 1
+          fi
+          if git ls-remote --tags origin "refs/tags/v$version" | grep -q .; then
+            echo "::error::el tag v$version ya existe en origin"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install test tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils shellcheck
+          python3 -m pip install --upgrade pip pytest
+
+      - name: Initialize documentation submodules
+        run: |
+          git submodule update --init docs/public
+          mkdir -p docs/internal
+
+      - name: Verify before release
+        run: |
+          python3 -m pytest
+          python3 tools/kb.py validate
+          python3 tools/kb.py index
+          python3 tools/kb.py eval
+          python3 tools/kb.py audit
+          python3 tools/kb.py doctor
+          shellcheck scripts/*.sh
+
+      - name: Extract release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          version = os.environ["VERSION"]
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          pattern = re.compile(rf"^## \[{re.escape(version)}\].*?(?=^## \[|\Z)", re.M | re.S)
+          match = pattern.search(text)
+          notes = match.group(0).strip() if match else f"Release v{version}"
+          Path("release-notes.md").write_text(notes + "\n", encoding="utf-8")
+          PY
+
+      - name: Create tag and GitHub Release
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "v$VERSION"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" \
+            --title "v$VERSION" \
+            --notes-file release-notes.md \
+            --verify-tag
+
+      - name: Dry-run summary
+        if: inputs.dry_run == true
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "Dry run correcto: se habría creado v$VERSION (sin tag ni release)."

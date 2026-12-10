@@ -6,6 +6,23 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Añadido
+
+- GitFlow operativo con ramas `main`, `develop` y `staging`.
+- Política de PRs como código testeable (`kbstack.policy`): topología de ramas y
+  títulos Conventional Commits.
+- Workflows `PR Policy`, `Release`, `Sync Main to Develop` y `CodeQL`.
+- CI por ramas con matriz Python 3.11/3.12, concurrencia, permisos mínimos,
+  Actions pinneadas por SHA y jobs de instalador/workflow lint.
+- Dependabot para GitHub Actions apuntando a `develop`.
+- Plantilla de PR y formularios de issue (bug, CI/CD, feature).
+- Documentación pública de branching, desarrollo y releases.
+
+### Cambiado
+
+- `PLAN.md` y `BACKLOG.md` se movieron al repositorio interno
+  `docs/internal`; el backlog vive ahora como 21 GitHub Issues enlazadas.
+
 ## [0.1.0] - 2026-12-10
 
 ### Añadido

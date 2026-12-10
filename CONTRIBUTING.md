@@ -15,6 +15,18 @@ python3 -m pytest
 Requisitos: Python ≥ 3.11, git y, opcionalmente, TeX Live + poppler para
 indexar documentación local y compilar snippets.
 
+## Flujo de ramas
+
+`develop` es la integración; `staging` es QA temporal; `main` es producción.
+Crea una rama de trabajo (`feature/*`, `fix/*`, `docs/*`, `ci/*`), abre el PR
+contra `develop` con título Conventional Commits y deja que CI + PR Policy
+decidan. Detalle completo en los docs públicos de branching.
+
+```bash
+git switch develop && git pull --ff-only
+git switch -c feature/mi-cambio
+```
+
 ## Cómo añadir una fuente
 
 1. Agrega la entrada en `sources/registry.toml` con `id` único, `kind`

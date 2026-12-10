@@ -18,6 +18,14 @@ Generado y nunca versionado: `corpus/`, `index/`, `reports/`, `.kb/`, `dist/`.
 - `python3 tools/kb.py doctor` — salud del entorno.
 - `make pipeline` — todos los pilares en orden.
 
+## Ramas y PRs
+
+- `develop` es la rama de integración: el trabajo rutinario se abre contra ella.
+- `staging` es QA temporal; `main` es producción.
+- Ramas de trabajo: `feature/*`, `fix/*`, `docs/*`, `ci/*`, `test/*`…
+- Título del PR: Conventional Commits (`feat:`, `fix(scope):`, `ci:`…).
+- PR Policy valida topología y título con `tools/kbstack/policy.py`.
+
 ## Convenciones
 
 - El cuerpo de skills y referencias es en español; los `description` de las

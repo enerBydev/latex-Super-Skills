@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentación pública
+    url: https://github.com/enerBydev/latex-Super-Skills-docs
+    about: Arquitectura, guías y referencia del proyecto.
+  - name: TeX - LaTeX Stack Exchange
+    url: https://tex.stackexchange.com
+    about: Dudas generales de LaTeX que no son un bug de esta skill.

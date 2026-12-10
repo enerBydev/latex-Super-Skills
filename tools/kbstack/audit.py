@@ -69,7 +69,7 @@ def _as_list(value) -> list[str]:
 
 def _markdown_files(cfg: config.Config) -> list[Path]:
     root = cfg.root
-    files = [root / name for name in ("README.md", "PLAN.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md")]
+    files = [root / name for name in ("README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md")]
     files += sorted((root / "references").glob("*.md"))
     files += sorted((root / "skills").glob("*/SKILL.md"))
     files += sorted((root / "adapters").rglob("*.md"))

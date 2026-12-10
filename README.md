@@ -8,6 +8,20 @@ ejecutable: **Monitorear · Medir · Trazar · Observar · Testear**.
 > Estado: **v0.1.0 (MVP)**. Router + 6 skills de dominio, 14 referencias,
 > CLI `latexkb` sin dependencias, índice FTS5, servidor MCP y CI completo.
 
+[![CI](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml/badge.svg)](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/codeql.yml/badge.svg)](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/codeql.yml)
+
+## Ramas y CI/CD
+
+- `main`: producción estable.
+- `develop`: integración; todo el trabajo nuevo aterriza aquí primero.
+- `staging`: QA temporal de candidatos a release.
+
+Los PRs llevan título Conventional Commits y pasan por **PR Policy** (rama + título).
+CI corre en las tres ramas con matriz Python 3.11/3.12, pipeline de conocimiento,
+shellcheck, compilación real de snippets con TeX Live, smoke test del instalador y
+lint de workflows. Detalle: [`docs/public/branching.md`](https://github.com/enerBydev/latex-Super-Skills-docs).
+
 ## Qué incluye
 
 | Pieza | Cobertura |

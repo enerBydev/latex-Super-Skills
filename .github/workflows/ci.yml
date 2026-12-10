@@ -2,40 +2,75 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop, staging, 'release/*', 'hotfix/*']
   pull_request:
+    branches: [main, develop, staging, 'release/*', 'hotfix/*']
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
 jobs:
-  test:
+  tests:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install test tooling
+        run: python3 -m pip install --upgrade pip pytest
+
+      - name: Compile checks
+        run: python3 -m compileall -q tools scripts tests
+
+      - name: Run test suite
+        run: python3 -m pytest
+
+  knowledge:
+    name: Knowledge pipeline
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install PDF tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
 
       - name: Initialize documentation submodules
         run: |
           git submodule update --init docs/public
           mkdir -p docs/internal
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install system tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils shellcheck
-
-      - name: Install Python test tooling
-        run: python3 -m pip install --upgrade pip pytest
-
-      - name: Unit and integration tests
-        run: python3 -m pytest
-
-      - name: Knowledge pipeline
+      - name: Validate, index, evaluate, audit, observe, measure
         run: |
           python3 tools/kb.py validate
           python3 tools/kb.py index
@@ -44,20 +79,39 @@ jobs:
           python3 tools/kb.py doctor
           python3 tools/kb.py metrics
 
-      - name: Shellcheck
-        run: shellcheck scripts/*.sh
-
-      - name: Upload reports
-        uses: actions/upload-artifact@v4
+      - name: Upload knowledge reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kb-reports
+          name: kb-reports-${{ github.run_id }}
           path: reports/
           if-no-files-found: ignore
+          retention-days: 14
 
-  compile:
+  shellcheck:
+    name: Shellcheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck
+
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh
+
+  compile:
+    name: Compile snippets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install TeX Live
         run: |
@@ -75,3 +129,37 @@ jobs:
               -output-directory=build "$file"
             echo "::endgroup::"
           done
+
+  install-smoke:
+    name: Installer smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install every adapter into a temporary home
+        run: bash scripts/install.sh --target all --dest "$RUNNER_TEMP/agents"
+
+      - name: Verify adapter layout
+        run: |
+          set -euo pipefail
+          test -L "$RUNNER_TEMP/agents/.claude/skills/latex-super-skills"
+          test -L "$RUNNER_TEMP/agents/.config/opencode/skills/latex-super-skills"
+          test -f "$RUNNER_TEMP/agents/.codex/AGENTS.md"
+          test -f "$RUNNER_TEMP/agents/.gemini/GEMINI.md"
+          test -f "$RUNNER_TEMP/agents/.cursor/rules/latex-super-skills.mdc"
+          test -f "$RUNNER_TEMP/agents/.github/copilot-instructions.md"
+
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint GitHub Actions workflows
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2
