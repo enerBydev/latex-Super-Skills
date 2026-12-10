@@ -14,8 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Initialize documentation submodules
+        run: |
+          git submodule update --init docs/public
+          mkdir -p docs/internal
 
       - uses: actions/setup-python@v5
         with:

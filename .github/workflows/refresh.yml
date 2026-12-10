@@ -14,8 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Initialize public documentation submodule
+        run: |
+          git submodule update --init docs/public
+          mkdir -p docs/internal
 
       - uses: actions/setup-python@v5
         with:
@@ -64,5 +67,4 @@ jobs:
         run: |
           gh issue create \
             --title "Conocimiento desactualizado ($(date -u +%F))" \
-            --body-file reports/drift.md \
-            --label "knowledge-refresh" || true
+            --body-file reports/drift.md || true
