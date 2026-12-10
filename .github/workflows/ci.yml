@@ -29,6 +29,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils shellcheck
 
+      - name: Install Python test tooling
+        run: python3 -m pip install --upgrade pip pytest
+
       - name: Unit and integration tests
         run: python3 -m pytest
 
