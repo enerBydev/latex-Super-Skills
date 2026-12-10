@@ -1,0 +1,99 @@
+name: Sync Main to Develop
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag vX.Y.Z ya presente en main"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: sync-main-to-develop
+  cancel-in-progress: false
+
+jobs:
+  backmerge:
+    name: Propose main -> develop back-merge
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+    steps:
+      - name: Checkout main history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate release and create sync branch
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag estable inválido: $RELEASE_TAG"
+            exit 1
+          fi
+          git fetch origin develop --tags
+          git rev-parse --verify "${RELEASE_TAG}^{commit}"
+          if ! git merge-base --is-ancestor "$RELEASE_TAG" origin/main; then
+            echo "::error::$RELEASE_TAG no está contenido en main"
+            exit 1
+          fi
+          if git merge-base --is-ancestor "$RELEASE_TAG" origin/develop; then
+            echo "develop ya contiene $RELEASE_TAG; no hace falta back-merge"
+            exit 0
+          fi
+          branch="sync/main-to-develop-${RELEASE_TAG//./-}"
+          echo "SYNC_BRANCH=$branch" >> "$GITHUB_ENV"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "La rama $branch ya existe; se reutiliza"
+            exit 0
+          fi
+          git switch -c "$branch" origin/develop
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff origin/main -m "chore: merge main into develop after $RELEASE_TAG"
+          git push -u origin "$branch"
+
+      - name: Open back-merge PR
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SYNC_BRANCH:-}" ]]; then
+            exit 0
+          fi
+          if gh pr list --base develop --head "$SYNC_BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "Ya existe un PR abierto para $SYNC_BRANCH"
+            exit 0
+          fi
+          body="$(cat <<EOF
+          Back-merge automático de $RELEASE_TAG en develop.
+
+          - Origen: release publicado en main
+          - Rama: $SYNC_BRANCH
+          - Merge con merge commit (no squash)
+
+          Si CI no arranca solo por ser un PR de bot, se lanza manualmente desde este workflow.
+          EOF
+          )"
+          gh pr create \
+            --base develop \
+            --head "$SYNC_BRANCH" \
+            --title "chore: sync main into develop after $RELEASE_TAG" \
+            --body "$body"
+
+      - name: Trigger CI on the sync branch
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -n "${SYNC_BRANCH:-}" ]]; then
+            gh workflow run ci.yml --ref "$SYNC_BRANCH" || true
+          fi

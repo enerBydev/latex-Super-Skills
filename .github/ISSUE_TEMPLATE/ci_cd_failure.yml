@@ -1,0 +1,48 @@
+name: CI/CD failure
+description: Un workflow del pipeline falla o está flaky
+title: "ci: "
+labels: [infra, ci/cd]
+body:
+  - type: input
+    id: workflow
+    attributes:
+      label: Workflow
+      placeholder: CI / PR Policy / CodeQL / Refresh knowledge / Release
+    validations:
+      required: true
+  - type: input
+    id: run
+    attributes:
+      label: URL del run
+      placeholder: https://github.com/enerBydev/latex-Super-Skills/actions/runs/…
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: Rama y commit
+      placeholder: develop @ abc1234
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: Job y paso que falla
+      description: Copia el mensaje exacto, no una captura.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: local
+    attributes:
+      label: ¿Reproduce en local?
+      description: Comando ejecutado y resultado.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones previas
+      options:
+        - label: He mirado el primer error del log, no el último
+        - label: He comprobado si afecta a main, develop o staging
+        - label: He buscado issues duplicadas
