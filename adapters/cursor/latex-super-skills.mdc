@@ -1,0 +1,13 @@
+---
+description: LaTeX Super Skills (router + base de conocimiento)
+globs: ["**/*.tex", "**/*.cls", "**/*.sty", "**/*.bib", "**/latexmkrc", "**/*.dtx"]
+alwaysApply: false
+---
+
+Para tareas LaTeX en este workspace:
+
+1. Lee `SKILL.md` y enruta (máximo dos skills).
+2. Consulta la referencia concreta en `references/`.
+3. Si hay shell: `python3 tools/kb.py search "<tema>" --json`.
+4. Cita procedencia y no inventes paquetes, opciones ni comandos.
+5. Verifica que los ejemplos sean documentos LaTeX completos y compilables.

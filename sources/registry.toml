@@ -1,0 +1,845 @@
+# Catálogo curado de fuentes de conocimiento TeX/LaTeX.
+# Esquema: ver docs/public/reference/020-source-registry.md.
+# Regla de licencias: los libros y obras con copyright son pointer-only
+# (se referencian por metadatos; su texto nunca se empaqueta).
+
+# --------------------------------------------------------------------------- #
+# Documentación oficial y local
+# --------------------------------------------------------------------------- #
+
+[[source]]
+id = "texlive-local"
+title = "Documentación instalada de TeX Live (TEXMFDOCDIR)"
+kind = "local"
+url = "texmf://local"
+license = "Varía por paquete (LPPL, GPL, CC…; ver TeX Live)"
+priority = "P0"
+update = "manual"
+fetch = "local"
+local_glob = "*.pdf,*.tex,*.md,*.txt"
+owner = "TeX Users Group / TeX Live"
+tags = ["local", "offline", "texlive"]
+notes = "Primera fuente a indexar: coincide exactamente con los compiladores instalados."
+
+[[source]]
+id = "texlive-guide"
+title = "TeX Live documentation"
+kind = "official-doc"
+url = "https://www.tug.org/texlive/doc.html"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+owner = "TeX Users Group"
+tags = ["texlive", "install", "tlmgr"]
+
+[[source]]
+id = "texlive-source"
+title = "TeX Live source tree (mirror)"
+kind = "source"
+url = "https://github.com/TeX-Live/texlive-source"
+license = "Licencias múltiples (ver fuente)"
+priority = "P1"
+update = "weekly"
+fetch = "git"
+owner = "TeX Live"
+tags = ["engines", "texlive", "source"]
+
+[[source]]
+id = "latex-project-docs"
+title = "LaTeX Project — Documentation"
+kind = "official-doc"
+url = "https://www.latex-project.org/help/documentation/"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "monthly"
+fetch = "http"
+owner = "LaTeX Project"
+tags = ["latex2e", "latex3", "core"]
+
+[[source]]
+id = "latex2e-help-texinfo"
+title = "LaTeX2e: An unofficial reference manual"
+kind = "official-doc"
+url = "https://latexref.xyz"
+license = "Ver fuente (manual no oficial)"
+priority = "P0"
+update = "monthly"
+fetch = "http"
+ctan = "latex2e-help-texinfo"
+tags = ["reference", "commands", "environments"]
+
+[[source]]
+id = "latex3"
+title = "LaTeX3 / expl3 source repositories"
+kind = "source"
+url = "https://github.com/latex3"
+license = "LPPL-1.3c"
+priority = "P1"
+update = "weekly"
+fetch = "git"
+owner = "LaTeX Project"
+tags = ["expl3", "l3kernel", "latex2e"]
+
+[[source]]
+id = "ams-tex"
+title = "AMS TeX resources (amsmath, amsthm, amsclass)"
+kind = "official-doc"
+url = "https://www.ams.org/tex"
+license = "AMS copyright (ver términos)"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "amsmath"
+owner = "American Mathematical Society"
+tags = ["math", "amsmath", "amsthm"]
+
+[[source]]
+id = "koma-script"
+title = "KOMA-Script"
+kind = "official-doc"
+url = "https://komascript.de"
+license = "LPPL-1.3c"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+ctan = "koma-script"
+tags = ["classes", "scrbook", "scrreprt"]
+
+[[source]]
+id = "memoir"
+title = "memoir class and manual"
+kind = "official-doc"
+url = "https://ctan.org/pkg/memoir"
+license = "LPPL-1.3c"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+ctan = "memoir"
+tags = ["classes", "book", "thesis"]
+
+[[source]]
+id = "beamer"
+title = "beamer class"
+kind = "official-doc"
+url = "https://ctan.org/pkg/beamer"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "beamer"
+tags = ["slides", "presentations"]
+
+[[source]]
+id = "pgf-tikz"
+title = "PGF/TikZ"
+kind = "official-doc"
+url = "https://ctan.org/pkg/pgf"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "pgf"
+tags = ["graphics", "tikz", "diagrams"]
+
+[[source]]
+id = "biblatex"
+title = "biblatex"
+kind = "official-doc"
+url = "https://ctan.org/pkg/biblatex"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "biblatex"
+tags = ["bibliography", "citations"]
+
+[[source]]
+id = "biber"
+title = "Biber"
+kind = "source"
+url = "https://github.com/plk/biber"
+license = "Artistic-2.0"
+priority = "P0"
+update = "monthly"
+fetch = "git"
+tags = ["bibliography", "biber"]
+
+[[source]]
+id = "fontspec"
+title = "fontspec"
+kind = "official-doc"
+url = "https://ctan.org/pkg/fontspec"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "fontspec"
+tags = ["fonts", "xetex", "luatex"]
+
+[[source]]
+id = "unicode-math"
+title = "unicode-math"
+kind = "official-doc"
+url = "https://ctan.org/pkg/unicode-math"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "unicode-math"
+tags = ["math", "fonts", "unicode"]
+
+[[source]]
+id = "siunitx"
+title = "siunitx"
+kind = "official-doc"
+url = "https://ctan.org/pkg/siunitx"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "siunitx"
+tags = ["units", "tables", "numbers"]
+
+[[source]]
+id = "tabularray"
+title = "tabularray"
+kind = "official-doc"
+url = "https://ctan.org/pkg/tabularray"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "tabularray"
+tags = ["tables"]
+
+[[source]]
+id = "hyperref"
+title = "hyperref"
+kind = "official-doc"
+url = "https://ctan.org/pkg/hyperref"
+license = "LPPL-1.3c"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "hyperref"
+tags = ["links", "pdf", "metadata"]
+
+# --------------------------------------------------------------------------- #
+# Motores, formatos y herramientas
+# --------------------------------------------------------------------------- #
+
+[[source]]
+id = "pdftex"
+title = "pdfTeX"
+kind = "official-doc"
+url = "https://www.tug.org/applications/pdftex/"
+license = "Ver fuente"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+owner = "pdfTeX team"
+tags = ["engine", "pdf"]
+
+[[source]]
+id = "xetex"
+title = "XeTeX"
+kind = "official-doc"
+url = "https://tug.org/xetex/"
+license = "Ver fuente"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+tags = ["engine", "unicode", "fonts"]
+
+[[source]]
+id = "luatex"
+title = "LuaTeX"
+kind = "official-doc"
+url = "https://www.luatex.org"
+license = "Ver fuente"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+tags = ["engine", "lua", "unicode"]
+
+[[source]]
+id = "context"
+title = "ConTeXt Garden"
+kind = "official-doc"
+url = "https://wiki.contextgarden.net"
+license = "CC-BY-SA (ver wiki)"
+priority = "P1"
+update = "monthly"
+fetch = "http"
+tags = ["context", "documentation"]
+
+[[source]]
+id = "pstricks"
+title = "PSTricks"
+kind = "official-doc"
+url = "https://ctan.org/pkg/pstricks"
+license = "LPPL-1.3c"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+ctan = "pstricks"
+tags = ["graphics", "postscript"]
+
+[[source]]
+id = "asymptote"
+title = "Asymptote"
+kind = "official-doc"
+url = "https://asymptote.sourceforge.io"
+license = "GPL-3.0"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+tags = ["graphics", "vector"]
+
+[[source]]
+id = "knuth-tex"
+title = "TeX source (tex.web, plain.tex, manmac.tex)"
+kind = "source"
+url = "https://ctan.org/pkg/tex"
+license = "Knuth license (permisiva, requiere renombrar)"
+priority = "P0"
+update = "manual"
+fetch = "manual"
+ctan = "tex"
+owner = "Donald E. Knuth"
+tags = ["tex", "source", "literate"]
+
+[[source]]
+id = "latexmk"
+title = "latexmk"
+kind = "source"
+url = "https://ctan.org/pkg/latexmk"
+license = "GPL-2.0"
+priority = "P0"
+update = "yearly"
+fetch = "http"
+ctan = "latexmk"
+tags = ["build", "automation"]
+
+[[source]]
+id = "arara"
+title = "arara"
+kind = "source"
+url = "https://ctan.org/pkg/arara"
+license = "Ver fuente"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+ctan = "arara"
+tags = ["build", "automation"]
+
+[[source]]
+id = "tectonic"
+title = "Tectonic"
+kind = "source"
+url = "https://github.com/tectonic-typesetting/tectonic"
+license = "MIT"
+priority = "P1"
+update = "monthly"
+fetch = "git"
+tags = ["engine", "rust", "self-contained"]
+
+[[source]]
+id = "dvisvgm"
+title = "dvisvgm"
+kind = "source"
+url = "https://dvisvgm.de"
+license = "GPL-3.0"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+tags = ["dvi", "svg", "conversion"]
+
+[[source]]
+id = "ctan"
+title = "CTAN — Comprehensive TeX Archive Network"
+kind = "source"
+url = "https://ctan.org"
+license = "Varía por paquete"
+priority = "P0"
+update = "daily"
+fetch = "manual"
+tags = ["archive", "packages", "repository"]
+
+# --------------------------------------------------------------------------- #
+# Comunidad y práctica
+# --------------------------------------------------------------------------- #
+
+[[source]]
+id = "tex-se"
+title = "TeX — LaTeX Stack Exchange"
+kind = "community"
+url = "https://tex.stackexchange.com"
+license = "CC-BY-SA-4.0"
+priority = "P0"
+update = "weekly"
+fetch = "api"
+tags = ["qa", "community", "troubleshooting"]
+
+[[source]]
+id = "tex-faq"
+title = "The TeX FAQ"
+kind = "community"
+url = "https://texfaq.org"
+license = "Ver fuente"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+tags = ["faq", "troubleshooting"]
+
+[[source]]
+id = "latex-org-forum"
+title = "LaTeX.org forum"
+kind = "community"
+url = "https://latex.org/forum"
+license = "Contenido de usuarios (ver términos)"
+priority = "P1"
+update = "weekly"
+fetch = "http"
+tags = ["forum", "community"]
+
+[[source]]
+id = "texwelt"
+title = "TeXwelt (Q&A en alemán)"
+kind = "community"
+url = "https://texwelt.de"
+license = "Contenido de usuarios (ver términos)"
+priority = "P2"
+update = "weekly"
+fetch = "http"
+tags = ["forum", "german"]
+
+[[source]]
+id = "contextgarden"
+title = "ConTeXt Garden wiki"
+kind = "community"
+url = "https://wiki.contextgarden.net"
+license = "CC-BY-SA (ver wiki)"
+priority = "P1"
+update = "monthly"
+fetch = "http"
+tags = ["context", "wiki"]
+
+[[source]]
+id = "wikibooks-latex"
+title = "Wikibooks: LaTeX"
+kind = "community"
+url = "https://en.wikibooks.org/wiki/LaTeX"
+license = "CC-BY-SA-4.0"
+priority = "P1"
+update = "monthly"
+fetch = "http"
+tags = ["tutorial", "wiki"]
+
+[[source]]
+id = "overleaf-learn"
+title = "Overleaf Learn"
+kind = "community"
+url = "https://www.overleaf.com/learn"
+license = "© Overleaf (ver términos)"
+priority = "P1"
+update = "monthly"
+fetch = "http"
+tags = ["tutorial", "examples"]
+
+[[source]]
+id = "tugboat"
+title = "TUGboat archive"
+kind = "community"
+url = "https://tug.org/TUGboat/"
+license = "© autores/TUG (ver TUGboat)"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["journal", "articles"]
+
+[[source]]
+id = "texample"
+title = "TeXample.net"
+kind = "community"
+url = "https://texample.net"
+license = "CC-BY-SA (ejemplos; ver sitio)"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+tags = ["tikz", "examples"]
+
+[[source]]
+id = "pgfplots-gallery"
+title = "PGFPlots gallery"
+kind = "community"
+url = "https://pgfplots.net"
+license = "Ver sitio"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+tags = ["pgfplots", "examples"]
+
+[[source]]
+id = "tug"
+title = "TeX Users Group"
+kind = "community"
+url = "https://tug.org"
+license = "Ver sitio"
+priority = "P1"
+update = "monthly"
+fetch = "http"
+tags = ["organization", "community"]
+
+[[source]]
+id = "cervantex"
+title = "CervanTeX (grupo de usuarios TeX en español)"
+kind = "community"
+url = "https://www.cervantex.es"
+license = "Ver sitio"
+priority = "P1"
+update = "monthly"
+fetch = "http"
+tags = ["spanish", "community", "documentation"]
+
+# --------------------------------------------------------------------------- #
+# Libros (pointer-only: metadatos y enlace, nunca el texto)
+# --------------------------------------------------------------------------- #
+
+[[source]]
+id = "texbook"
+title = "The TeXbook (Knuth, 1984)"
+kind = "book"
+url = "https://ctan.org/pkg/texbook"
+license = "Copyright Knuth (no redistribuible)"
+priority = "P0"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["tex", "fundamentals"]
+
+[[source]]
+id = "tex-program"
+title = "TeX: The Program (Knuth)"
+kind = "book"
+url = "https://ctan.org/pkg/tex"
+license = "Copyright Knuth; fuente TeX permisiva"
+priority = "P0"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["tex", "source", "literate"]
+
+[[source]]
+id = "metafontbook"
+title = "The METAFONTbook (Knuth)"
+kind = "book"
+url = "https://ctan.org/pkg/mfbook"
+license = "Copyright Knuth (no redistribuible)"
+priority = "P2"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["metafont", "fonts"]
+
+[[source]]
+id = "latex-companion"
+title = "The LaTeX Companion (Mittelbach, Fischer et al.)"
+kind = "book"
+url = "https://www.latex-project.org/help/books/"
+license = "Copyright (Addison-Wesley); no redistribuible"
+priority = "P0"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["latex", "reference", "book"]
+
+[[source]]
+id = "latex-graphics-companion"
+title = "The LaTeX Graphics Companion (Goossens et al.)"
+kind = "book"
+url = "https://www.latex-project.org/help/books/"
+license = "Copyright (Addison-Wesley); no redistribuible"
+priority = "P1"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["graphics", "book"]
+
+[[source]]
+id = "guide-to-latex"
+title = "Guide to LaTeX (Kopka & Daly)"
+kind = "book"
+url = "https://openlibrary.org/search?q=Guide+to+LaTeX+Kopka"
+license = "Copyright (Addison-Wesley)"
+priority = "P1"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["latex", "book"]
+
+[[source]]
+id = "more-math-into-latex"
+title = "More Math into LaTeX (Grätzer)"
+kind = "book"
+url = "https://openlibrary.org/search?q=More+Math+into+LaTeX"
+license = "Copyright (Springer)"
+priority = "P1"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["math", "book"]
+
+[[source]]
+id = "digital-typography"
+title = "Digital Typography (Knuth)"
+kind = "book"
+url = "https://openlibrary.org/search?q=Digital+Typography+Knuth"
+license = "Copyright (CSLI)"
+priority = "P2"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["typography", "papers"]
+
+[[source]]
+id = "bringhurst"
+title = "The Elements of Typographic Style (Bringhurst)"
+kind = "book"
+url = "https://openlibrary.org/search?q=The+Elements+of+Typographic+Style"
+license = "Copyright (Hartley & Marks)"
+priority = "P1"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["typography", "design"]
+
+[[source]]
+id = "tex-by-topic"
+title = "TeX by Topic (Eijkhout)"
+kind = "book"
+url = "https://ctan.org/pkg/texbytopic"
+license = "Free (ver CTAN)"
+priority = "P0"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["tex", "reference", "free"]
+
+[[source]]
+id = "lshort"
+title = "The Not So Short Introduction to LaTeX2e (Oetiker et al.)"
+kind = "book"
+url = "https://ctan.org/pkg/lshort"
+license = "Free (ver CTAN)"
+priority = "P0"
+update = "yearly"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["intro", "tutorial", "free"]
+
+[[source]]
+id = "tex-for-the-impatient"
+title = "TeX for the Impatient (Abrahams et al.)"
+kind = "book"
+url = "https://ctan.org/pkg/impatient"
+license = "Free (ver CTAN)"
+priority = "P2"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["tex", "tutorial", "free"]
+
+[[source]]
+id = "making-tex-work"
+title = "Making TeX Work (Walsh)"
+kind = "book"
+url = "https://openlibrary.org/search?q=Making+TeX+Work"
+license = "Free en línea (ver O'Reilly)"
+priority = "P2"
+update = "manual"
+fetch = "manual"
+packaging = "pointer-only"
+tags = ["tex", "tools", "free"]
+
+# --------------------------------------------------------------------------- #
+# Herramientas y código fuente del ecosistema
+# --------------------------------------------------------------------------- #
+
+[[source]]
+id = "pandoc"
+title = "Pandoc"
+kind = "source"
+url = "https://pandoc.org"
+license = "GPL-2.0+"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["conversion", "markdown"]
+
+[[source]]
+id = "ghostscript"
+title = "Ghostscript"
+kind = "source"
+url = "https://www.ghostscript.com"
+license = "AGPL-3.0"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["pdf", "postscript"]
+
+[[source]]
+id = "qpdf"
+title = "QPDF"
+kind = "source"
+url = "https://qpdf.sourceforge.io"
+license = "Apache-2.0"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["pdf", "tools"]
+
+[[source]]
+id = "poppler"
+title = "Poppler (pdftotext, pdftoppm…)"
+kind = "source"
+url = "https://poppler.freedesktop.org"
+license = "GPL-2.0"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["pdf", "text-extraction"]
+
+[[source]]
+id = "fonttools"
+title = "fontTools"
+kind = "source"
+url = "https://github.com/fonttools/fonttools"
+license = "MIT"
+priority = "P2"
+update = "quarterly"
+fetch = "git"
+tags = ["fonts", "python"]
+
+[[source]]
+id = "chktex"
+title = "ChkTeX"
+kind = "source"
+url = "https://ctan.org/pkg/chktex"
+license = "GPL-2.0"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+ctan = "chktex"
+tags = ["lint", "quality"]
+
+[[source]]
+id = "latexindent"
+title = "latexindent.pl"
+kind = "source"
+url = "https://github.com/cmhughes/latexindent.pl"
+license = "GPL-3.0"
+priority = "P1"
+update = "monthly"
+fetch = "git"
+tags = ["format", "quality"]
+
+[[source]]
+id = "tex-fmt"
+title = "tex-fmt"
+kind = "source"
+url = "https://github.com/wgunderwood/tex-fmt"
+license = "MIT"
+priority = "P2"
+update = "monthly"
+fetch = "git"
+tags = ["format", "rust"]
+
+[[source]]
+id = "texstudio"
+title = "TeXstudio"
+kind = "source"
+url = "https://www.texstudio.org"
+license = "GPL-3.0"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["editor", "ide"]
+
+[[source]]
+id = "texmaker"
+title = "TeXmaker"
+kind = "source"
+url = "https://www.xm1math.net/texmaker/"
+license = "GPL-2.0"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+tags = ["editor", "ide"]
+
+[[source]]
+id = "auctex"
+title = "AUCTeX (Emacs)"
+kind = "source"
+url = "https://www.gnu.org/software/auctex/"
+license = "GPL-3.0+"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["editor", "emacs"]
+
+[[source]]
+id = "vimtex"
+title = "vimtex"
+kind = "source"
+url = "https://github.com/lervag/vimtex"
+license = "MIT"
+priority = "P1"
+update = "monthly"
+fetch = "git"
+tags = ["editor", "vim", "neovim"]
+
+[[source]]
+id = "latex-workshop"
+title = "LaTeX Workshop (VS Code)"
+kind = "source"
+url = "https://github.com/James-Yu/LaTeX-Workshop"
+license = "MIT"
+priority = "P1"
+update = "monthly"
+fetch = "git"
+tags = ["editor", "vscode"]
+
+[[source]]
+id = "lyx"
+title = "LyX"
+kind = "source"
+url = "https://www.lyx.org"
+license = "GPL-2.0+"
+priority = "P2"
+update = "yearly"
+fetch = "http"
+tags = ["editor", "wysiwym"]
+
+[[source]]
+id = "jabref"
+title = "JabRef"
+kind = "source"
+url = "https://www.jabref.org"
+license = "MIT"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["bibliography", "manager"]
+
+[[source]]
+id = "zotero"
+title = "Zotero (+ Better BibTeX)"
+kind = "source"
+url = "https://www.zotero.org"
+license = "AGPL-3.0"
+priority = "P1"
+update = "quarterly"
+fetch = "http"
+tags = ["bibliography", "manager"]

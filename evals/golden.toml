@@ -1,0 +1,64 @@
+# Golden set de recuperación.
+# Cada caso mide si la búsqueda devuelve al menos una fuente aceptable.
+# `expected` es una lista de alternativas (OR): IDs del registry o patrones
+# fnmatch para documentación local (texlive-local/<ruta>).
+
+[[case]]
+id = "tables-tabularray"
+question = "tabularray longtable booktabs tabla"
+expected = ["tabularray", "texlive-local/*tabularray*"]
+
+[[case]]
+id = "math-align"
+question = "amsmath align equations fractions"
+expected = ["ams-tex", "texlive-local/*amsmath*"]
+
+[[case]]
+id = "bib-biber"
+question = "biblatex biber bibliography undefined citation"
+expected = ["biblatex", "biber", "texlive-local/*biblatex*"]
+
+[[case]]
+id = "tikz-flowchart"
+question = "tikz flowchart nodes arrows positioning"
+expected = ["pgf-tikz", "texlive-local/*pgf*"]
+
+[[case]]
+id = "fonts-fontspec"
+question = "fontspec unicode-math xelatex lualatex font"
+expected = ["fontspec", "unicode-math", "texlive-local/*fontspec*"]
+
+[[case]]
+id = "compile-error"
+question = "Undefined control sequence missing $ inserted debug log"
+expected = ["tex-se", "tex-faq", "latex-project-docs"]
+
+[[case]]
+id = "beamer"
+question = "beamer presentation overlays frames"
+expected = ["beamer", "texlive-local/*beamer*"]
+
+[[case]]
+id = "thesis"
+question = "thesis book class frontmatter chapter bibliography"
+expected = ["memoir", "koma-script", "latex-project-docs"]
+
+[[case]]
+id = "accessibility"
+question = "tagged PDF accessibility PDF/UA metadata"
+expected = ["latex-project-docs", "hyperref"]
+
+[[case]]
+id = "units"
+question = "siunitx units numbers table S column"
+expected = ["siunitx", "texlive-local/*siunitx*"]
+
+[[case]]
+id = "expl3"
+question = "expl3 LaTeX3 package writing l3build"
+expected = ["latex3", "latex-project-docs"]
+
+[[case]]
+id = "texlive"
+question = "TeX Live install tlmgr package missing sty"
+expected = ["texlive-guide", "texlive-local/*"]

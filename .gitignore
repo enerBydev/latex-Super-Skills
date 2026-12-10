@@ -1,0 +1,32 @@
+# Generated knowledge artifacts (reproducible, never committed)
+corpus/
+index/
+reports/
+.kb/
+dist/
+inbox/*
+!inbox/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# TeX build byproducts (snippets are compiled in temp dirs, but just in case)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk

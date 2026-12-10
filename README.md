@@ -1,0 +1,104 @@
+# latex-Super-Skills
+
+Super Skill de LaTeX universal, viva y auto-actualizable para agentes de IA
+(OpenCode, Claude Code, Codex, Gemini CLI, Cursor, Copilot, agentes Desktop y
+Cloud), con una base de conocimiento local-first y un pipeline de verificación
+ejecutable: **Monitorear · Medir · Trazar · Observar · Testear**.
+
+> Estado: **v0.1.0 (MVP)**. Router + 6 skills de dominio, 14 referencias,
+> CLI `latexkb` sin dependencias, índice FTS5, servidor MCP y CI completo.
+
+## Qué incluye
+
+| Pieza | Cobertura |
+|---|---|
+| `SKILL.md` | Router: decide qué skill y qué referencia cargar |
+| `skills/latex-core` | Fundamentos, clases, paquetes, estructura de documentos |
+| `skills/latex-math` | Matemáticas, amsmath/mathtools, alineación, unicode-math |
+| `skills/latex-tables` | booktabs, tabularray, longtable, multirow, siunitx |
+| `skills/latex-bib` | biblatex/biber, estilos, exportadores, citas |
+| `skills/latex-graphics` | TikZ, pgfplots, PSTricks, Asymptote, figuras |
+| `skills/latex-debug` | Logs, errores, overfull/underfull, fuentes, biber |
+| `references/` | 14 dominios destilados con procedencia, licencia y fecha |
+| `tools/kb.py` | CLI: validate, sync, index, search, get, cite, status, metrics, trace, doctor, audit, eval, report, pipeline |
+| `tools/mcp_server.py` | MCP stdio: `kb_search`, `kb_get`, `kb_status`, `kb_cite` |
+| `adapters/` | Puntos de entrada por agente |
+
+## Requisitos
+
+- Python ≥ 3.11 (probado con 3.12).
+- git.
+- Opcional: TeX Live/MiKTeX para indexar documentación local y compilar snippets.
+- Opcional: `pdftotext` (poppler) para normalizar PDFs.
+
+## Quickstart
+
+```bash
+# 1. Estado del conocimiento y del entorno
+python3 tools/kb.py status
+python3 tools/kb.py doctor
+
+# 2. Indexar la documentación local de TeX Live (si está instalada)
+python3 tools/kb.py sync --local
+python3 tools/kb.py index
+
+# 3. Consultar
+python3 tools/kb.py search "tabularray longtable"
+python3 tools/kb.py get latex2e-usrguide --section "class options"
+python3 tools/kb.py cite latex2e-usrguide
+
+# 4. Verificación completa (los cinco pilares)
+make pipeline
+```
+
+## Instalación en agentes
+
+```bash
+bash scripts/install.sh --target all --dest "$HOME"          # detecta agentes
+bash scripts/install.sh --target claude --dest /tmp/agents   # uno concreto
+bash scripts/install.sh --list
+```
+
+Targets: `claude`, `opencode`, `codex`, `gemini`, `cursor`, `copilot`.
+El instalador es idempotente: hace backup de lo previo y no duplica enlaces.
+
+## Estructura
+
+```text
+SKILL.md              router
+skills/               6 skills de dominio
+references/           conocimiento destilado + INDEX.md
+sources/              registry.toml + sources.lock.json
+tools/                CLI latexkb + servidor MCP
+tests/                suite pytest
+evals/                golden set + snippets compilables
+adapters/             entrypoints por agente
+scripts/              install.sh + pipeline.sh
+docs/public           submódulo público (arquitectura, guías, referencia)
+docs/internal         submódulo privado (ADRs, runbooks, métricas, seguridad)
+```
+
+## Los cinco pilares
+
+| Pilar | Comando |
+|---|---|
+| Monitorear | `python3 tools/kb.py status` |
+| Medir | `python3 tools/kb.py metrics` · `python3 tools/kb.py eval` |
+| Trazar | `python3 tools/kb.py trace --last 20` |
+| Observar | `python3 tools/kb.py doctor` · `python3 tools/kb.py audit` |
+| Testear | `pytest` · `pytest -m compile` · `bash scripts/pipeline.sh` |
+
+## Documentación
+
+- Pública: `docs/public` → https://github.com/enerBydev/latex-Super-Skills-docs
+- Interna (privada): `docs/internal` → `latex-Super-Skills-docs-internal`
+
+La documentación híbrida se mantiene como submódulos para que el conocimiento
+público sea compartible y la operación interna permanezca privada, sin
+duplicar contenido.
+
+## Licencia
+
+Código: MIT. Contenido original de las skills y referencias: CC-BY-4.0.
+Las fuentes citadas conservan su licencia (LPPL, GPL, CC, etc.); los libros se
+referencian sin empaquetar su texto.

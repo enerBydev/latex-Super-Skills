@@ -1,0 +1,22 @@
+# Configuración de la base de conocimiento latexkb.
+# Los paths son relativos a la raíz del repositorio.
+
+[paths]
+corpus = "corpus"
+index = "index/kb.sqlite"
+reports = "reports"
+inbox = "inbox"
+
+[budgets]
+skill_tokens = 1500
+reference_tokens = 6000
+pack_tokens = 40000
+
+[eval]
+k = 5
+min_recall = 0.7
+
+[sync]
+timeout_seconds = 30
+user_agent = "latex-Super-Skills/0.1 (+https://github.com/enerBydev/latex-Super-Skills)"
+max_bytes = 52428800

@@ -1,0 +1,53 @@
+# Grafo de skills de latex-Super-Skills.
+# La fuente de verdad del contenido es cada SKILL.md; este manifiesto declara
+# roles y aristas para que `latexkb audit` detecte enlaces y dependencias rotas.
+
+[pack]
+name = "latex-super-skills"
+version = "0.1.0"
+entrypoint = "SKILL.md"
+license = "MIT (código) / CC-BY-4.0 (contenido)"
+knowledge = ["references", "sources/registry.toml"]
+
+[skills.latex-super-skills]
+role = "router"
+path = "SKILL.md"
+provides = ["latex-kb", "routing"]
+requires = []
+related = ["latex-core", "latex-math", "latex-tables", "latex-bib", "latex-graphics", "latex-debug"]
+
+[skills.latex-core]
+role = "spoke"
+path = "skills/latex-core/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-debug", "latex-tables"]
+
+[skills.latex-math]
+role = "spoke"
+path = "skills/latex-math/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-tables"]
+
+[skills.latex-tables]
+role = "spoke"
+path = "skills/latex-tables/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-math"]
+
+[skills.latex-bib]
+role = "spoke"
+path = "skills/latex-bib/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-core"]
+
+[skills.latex-graphics]
+role = "spoke"
+path = "skills/latex-graphics/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-math"]
+
+[skills.latex-debug]
+role = "spoke"
+path = "skills/latex-debug/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-core", "latex-bib", "latex-graphics"]

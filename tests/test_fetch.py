@@ -1,0 +1,134 @@
+"""Adquisición: HTTP condicional, file:// y documentación local de TeX Live."""
+
+from __future__ import annotations
+
+import http.server
+import threading
+from pathlib import Path
+
+import pytest
+
+from kbstack import fetch, registry
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    body = b"latex fetch fixture\n"
+    etag = '"fixture-etag"'
+
+    def do_GET(self):  # noqa: N802 - API de http.server
+        if self.headers.get("If-None-Match") == self.etag:
+            self.send_response(304)
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("ETag", self.etag)
+        self.send_header("Content-Length", str(len(self.body)))
+        self.end_headers()
+        self.wfile.write(self.body)
+
+    def log_message(self, *args):  # noqa: ARG002 - silencia el log
+        return
+
+
+@pytest.fixture
+def http_server():
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def _source(**overrides) -> registry.Source:
+    values = {
+        "id": "fixture-remote",
+        "title": "Fixture remote",
+        "kind": "official-doc",
+        "url": "https://example.invalid/doc.txt",
+        "license": "CC-BY-4.0",
+    }
+    values.update(overrides)
+    return registry.Source(**values)
+
+
+def test_suffix_and_bin_fallback():
+    assert fetch._suffix("https://x/doc.pdf") == ".pdf"
+    assert fetch._suffix("https://x/doc") == ".bin"
+    assert fetch._suffix("https://x/doc.tar.gz") == ".bin"
+
+
+def test_local_files_filters_and_limits(tmp_path):
+    for name in ("b.txt", "a.txt", "c.pdf"):
+        (tmp_path / name).write_text(name, encoding="utf-8")
+    files = fetch.local_files(tmp_path, "*.txt")
+    assert [path.name for path in files] == ["a.txt", "b.txt"]
+    assert [path.name for path in fetch.local_files(tmp_path, "*.txt", limit=1)] == ["a.txt"]
+
+
+def test_fetch_http_conditional(cfg, http_server):
+    source = _source(url=f"{http_server}/doc.txt")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "fetched"
+    assert result.sha256
+    assert (cfg.root / result.path).is_file()
+    entry = result.extra
+    assert entry["etag"] == '"fixture-etag"'
+
+    second = fetch.fetch_source(cfg, source, entry)
+    assert second.status == "not-modified"
+    assert second.extra["fetched_at"]
+
+    check = fetch.fetch_source(cfg, source, entry, check_only=True)
+    assert check.status == "not-modified"
+
+
+def test_fetch_file_url(cfg, tmp_path):
+    local = tmp_path / "local.txt"
+    local.write_text("hola", encoding="utf-8")
+    source = _source(url=f"file://{local}")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "fetched"
+    assert (cfg.root / result.path).read_text(encoding="utf-8") == "hola"
+
+
+def test_pointer_only_is_skipped(cfg):
+    source = _source(kind="book", packaging="pointer-only")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "skipped"
+    assert "pointer-only" in result.detail
+
+
+def test_local_texmf(cfg, tmp_path, monkeypatch):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "one.txt").write_text("uno", encoding="utf-8")
+    (docs / "two.txt").write_text("dos", encoding="utf-8")
+    (docs / "skip.pdf").write_bytes(b"%PDF")
+    monkeypatch.setenv("TEXMFDOCDIR", str(docs))
+    source = _source(id="local", kind="local", fetch="local", url="texmf://local", local_glob="*.txt")
+    result = fetch.fetch_source(cfg, source, None, limit=10)
+    assert result.status == "local"
+    assert result.extra["files"] == 2
+    assert result.extra["origin"] == "local"
+
+    again = fetch.fetch_source(cfg, source, result.extra, check_only=True)
+    assert again.status == "not-modified"
+
+
+def test_local_texmf_unavailable(cfg, monkeypatch):
+    monkeypatch.delenv("TEXMFDOCDIR", raising=False)
+    monkeypatch.setattr(fetch.shutil, "which", lambda name: None)
+    source = _source(id="local", kind="local", fetch="local", url="texmf://local")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "unavailable"
+
+
+def test_http_error_raises(cfg):
+    source = _source(url="http://127.0.0.1:1/nope.txt")
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, source, None)

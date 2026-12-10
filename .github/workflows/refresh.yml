@@ -1,0 +1,68 @@
+name: Refresh knowledge
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # lunes 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PDF tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+
+      - name: Check upstream drift (no writes)
+        run: |
+          mkdir -p reports
+          python3 tools/kb.py sync --check --json > reports/drift.json
+          python3 tools/kb.py status --json > reports/status.json
+          python3 tools/kb.py metrics --no-write --json > reports/metrics.json
+
+      - name: Summarize drift
+        id: drift
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          data = json.loads(pathlib.Path("reports/drift.json").read_text())
+          changes = [r for r in data["results"] if r["status"] == "would-update"]
+          errors = [r for r in data["results"] if r["status"] == "error"]
+          lines = ["# Deriva de fuentes", "", f"- cambios: {len(changes)}", f"- errores: {len(errors)}", ""]
+          for item in changes:
+              lines.append(f"- `{item['id']}`: {item['detail'] or 'actualizable'}")
+          for item in errors:
+              lines.append(f"- ERROR `{item['id']}`: {item['detail']}")
+          pathlib.Path("reports/drift.md").write_text("\n".join(lines) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"changes={len(changes)}\n")
+          PY
+
+      - name: Upload reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-reports
+          path: reports/
+
+      - name: Open issue when sources changed
+        if: steps.drift.outputs.changes != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Conocimiento desactualizado ($(date -u +%F))" \
+            --body-file reports/drift.md \
+            --label "knowledge-refresh" || true
