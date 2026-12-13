@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from . import config, trace
 
@@ -45,7 +45,7 @@ def parse_since(value: str | None, now: datetime | None = None) -> datetime | No
 
 
 def _aware(value: datetime) -> datetime:
-    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def _number(value: object) -> float | None:
@@ -66,7 +66,8 @@ def event_view(event: dict) -> dict:
     command = command.strip()[:32] if isinstance(command, str) and command.strip() else "unknown"
     status = event.get("status")
     status = status if status in STATUSES else "unknown"
-    ts = config.parse_iso(event.get("ts")) if isinstance(event.get("ts"), str) else None
+    ts_raw = event.get("ts")
+    ts = config.parse_iso(ts_raw) if isinstance(ts_raw, str) else None
     duration = _number(event.get("duration_ms"))
     results = _count(event.get("results"))
     empty = event.get("empty")
@@ -113,8 +114,8 @@ def _time_stats(durations: list[float]) -> dict:
         "count": len(durations),
         "total_ms": round(total, 3),
         "avg_ms": round(total / len(durations), 3),
-        "p50_ms": round(_percentile(durations, 0.50), 3),
-        "p95_ms": round(_percentile(durations, 0.95), 3),
+        "p50_ms": round(_percentile(durations, 0.50) or 0.0, 3),
+        "p95_ms": round(_percentile(durations, 0.95) or 0.0, 3),
         "max_ms": round(max(durations), 3),
     }
 
@@ -198,7 +199,7 @@ class _Bucket:
 def _iso(value: datetime | None) -> str | None:
     if value is None:
         return None
-    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def aggregate(
@@ -243,7 +244,7 @@ def aggregate(
         agents.setdefault(view["agent"], _Bucket()).add(view)
         commands.setdefault(view["command"], _Bucket()).add(view)
         if view["ts"] is not None:
-            day = view["ts"].astimezone(timezone.utc).strftime("%Y-%m-%d")
+            day = view["ts"].astimezone(UTC).strftime("%Y-%m-%d")
             days.setdefault(day, _Bucket()).add(view)
     return {
         "generated_at": config.iso_now(),

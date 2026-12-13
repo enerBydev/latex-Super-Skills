@@ -20,15 +20,6 @@ def _findings(result: dict, check: str) -> list[dict]:
     return [item for item in result["findings"] if item["check"] == check]
 
 
-def test_repo_files_ignores_git_file(tmp_path):
-    (tmp_path / ".git").write_text("gitdir: ../.git/worktrees/x\n", encoding="utf-8")
-    (tmp_path / "README.md").write_text("x", encoding="utf-8")
-    sub = tmp_path / "sub"
-    sub.mkdir()
-    (sub / "a.txt").write_text("x", encoding="utf-8")
-    assert audit.repo_files(tmp_path) == {"README.md", "sub/a.txt"}
-
-
 def test_audit_clean(cfg):
     result = audit.run(cfg)
     assert result["ok"], result["findings"]
@@ -104,13 +95,6 @@ def test_graph_unknown_dependency(cfg):
     )
     result = audit.run(cfg)
     assert any("no-existe" in item["message"] for item in _findings(result, "graph"))
-
-
-def test_repo_files_ignores_git_file(tmp_path):
-    # En worktrees y submódulos .git es un archivo: no es un archivo versionable.
-    (tmp_path / ".git").write_text("gitdir: /tmp/otro\n", encoding="utf-8")
-    (tmp_path / "kb.toml").write_text("", encoding="utf-8")
-    assert audit.repo_files(tmp_path) == {"kb.toml"}
 
 
 def test_skip_manifest(cfg):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from kbstack import trace, usage
 
@@ -128,7 +128,7 @@ def test_usage_aggregates_synthetic_events():
 
 
 def test_usage_since_filters_and_undated():
-    now = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
     events = [
         _event(ts="2026-12-01T10:00:00Z", agent="old"),
         _event(ts="2026-12-13T10:00:00Z", agent="new"),

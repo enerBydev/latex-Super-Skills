@@ -189,6 +189,7 @@ def test_fetch_missing_file_url(cfg, tmp_path):
 def test_fetch_check_detects_changes_and_suffix(cfg, http_server):
     source = _source(url=f"{http_server}/doc.txt")
     result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "fetched"
     check = fetch.fetch_source(cfg, source, {"sha256": "distinto"}, check_only=True)
     assert check.status == "would-update"
     assert check.sha256

@@ -32,7 +32,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 SUPPORTED_SUFFIXES = {".pdf", ".tex", ".md", ".txt"}
@@ -42,7 +42,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def iso_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def dir_bytes(path: Path) -> int:
@@ -236,8 +236,8 @@ def markdown(report: dict) -> str:
         "",
         f"- fecha: {report['generated_at']}",
         f"- raíz de documentación: `{report['docs_root']}` ({available['bytes']} bytes)",
-        f"- archivos soportados: {available['supported']} de {available['total']} "
-        f"({', '.join(f'{key}={value}' for key, value in available['by_suffix'].items())})",
+        (f"- archivos soportados: {available['supported']} de {available['total']} "
+         f"({', '.join(f'{key}={value}' for key, value in available['by_suffix'].items())})"),
         f"- python: {environment['python']} · pdftotext: {environment['pdftotext']}",
         f"- commit: `{environment.get('git_commit', '')}`",
         "",

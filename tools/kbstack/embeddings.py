@@ -11,8 +11,9 @@ import math
 import operator
 import struct
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Protocol
+from typing import Protocol
 
 from . import config, search, store
 
@@ -48,7 +49,7 @@ class Settings:
     search: str = "fts"
 
     @classmethod
-    def from_config(cls, cfg: config.Config) -> "Settings":
+    def from_config(cls, cfg: config.Config) -> Settings:
         data = cfg.data.get("embeddings", {}) or {}
         return cls(
             enabled=bool(data.get("enabled", False)),
@@ -82,7 +83,7 @@ class _FastEmbedBackend:
 
     def __init__(self, model: str) -> None:
         try:
-            from fastembed import TextEmbedding
+            from fastembed import TextEmbedding  # type: ignore[import-not-found]
         except ImportError as exc:  # pragma: no cover - depende del entorno
             raise EmbeddingError(f"backend 'fastembed' no instalado; {INSTALL_HINT}") from exc
         self.model = model
@@ -99,7 +100,7 @@ class _SentenceTransformersBackend:
 
     def __init__(self, model: str) -> None:
         try:
-            from sentence_transformers import SentenceTransformer
+            from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]
         except ImportError as exc:  # pragma: no cover - depende del entorno
             raise EmbeddingError(
                 f"backend 'sentence-transformers' no instalado; {INSTALL_HINT}"
@@ -121,7 +122,7 @@ BACKENDS: dict[str, type] = {
 }
 
 
-def load_backend(source: "config.Config | Settings", model: str | None = None) -> Backend:
+def load_backend(source: config.Config | Settings, model: str | None = None) -> Backend:
     """Carga perezosa del backend configurado; nunca instala nada."""
     settings = source if isinstance(source, Settings) else Settings.from_config(source)
     factory = BACKENDS.get(settings.backend)
@@ -231,7 +232,7 @@ def build(
             "VALUES(?, ?, ?, ?, ?)",
             [
                 (row["chunk_id"], key, backend.dim, pack_vector(vector), now)
-                for row, vector in zip(block, vectors)
+                for row, vector in zip(block, vectors, strict=False)
             ],
         )
         conn.commit()

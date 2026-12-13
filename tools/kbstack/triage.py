@@ -400,8 +400,8 @@ def render_markdown(plan: dict) -> str:
         "",
         f"- generado: {plan['generated_at']}",
         f"- pendientes: {plan['pending']}",
-        f"- issues en snapshot: {plan['issues']['snapshot']}"
-        f" ({', '.join(f'{k}={v}' for k, v in plan['issues']['by_state'].items()) or 'sin snapshot'})",
+        (f"- issues en snapshot: {plan['issues']['snapshot']}"
+         f" ({', '.join(f'{k}={v}' for k, v in plan['issues']['by_state'].items()) or 'sin snapshot'})"),
         "",
         "## Resumen",
         "",

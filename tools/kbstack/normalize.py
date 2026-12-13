@@ -32,7 +32,7 @@ class OcrOptions:
     timeout_seconds: int = 120
 
     @classmethod
-    def from_mapping(cls, data: Mapping | None) -> "OcrOptions":
+    def from_mapping(cls, data: Mapping | None) -> OcrOptions:
         """Construye las opciones desde la tabla [ocr], con valores acotados."""
         section = dict(data or {})
 
@@ -150,6 +150,7 @@ def _ocr_pdf(path: Path, ocr: OcrOptions) -> str:
             + " (instala tesseract y poppler-utils o desactiva [ocr] enabled)"
         )
     with tempfile.TemporaryDirectory(prefix="latexkb-ocr-") as tmp:
+        assert pdftoppm and tesseract
         prefix = Path(tmp) / "page"
         _run_tool(
             [
@@ -173,7 +174,7 @@ def _ocr_pdf(path: Path, ocr: OcrOptions) -> str:
                 timeout=ocr.timeout_seconds,
                 what=f"tesseract ({page.name})",
             )
-            texts.append(proc.stdout.strip())
+            texts.append((proc.stdout or "").strip())
     text = clean_text("\n\f\n".join(texts), keep_formfeed=True)
     if not _has_text(text):
         raise NormalizeError("OCR no extrajo texto del PDF escaneado")

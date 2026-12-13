@@ -64,9 +64,7 @@ def sanitize_args(args: dict | None) -> dict:
         if len(clean) >= _MAX_ARGS or not isinstance(key, str) or key in SENSITIVE_ARG_KEYS:
             continue
         key = key[:32]
-        if isinstance(value, bool):
-            clean[key] = value
-        elif isinstance(value, int):
+        if isinstance(value, (bool, int)):
             clean[key] = value
         elif isinstance(value, float):
             clean[key] = round(value, 3)

@@ -102,27 +102,27 @@ def run(
                 "latency_ms": latency_ms,
             }
         )
-    evaluable = [result for result in results if result["evaluable"]]
+    evaluated_cases = [result for result in results if result["evaluable"]]
     latencies = sorted(result["latency_ms"] for result in results)
     p95_index = max(0, math.ceil(0.95 * len(latencies)) - 1) if latencies else 0
     summary = {
-        "status": "ok" if evaluable else "not-evaluable",
+        "status": "ok" if evaluated_cases else "not-evaluable",
         "k": k,
         "cases": len(results),
-        "evaluable": len(evaluable),
-        "not_evaluable": len(results) - len(evaluable),
+        "evaluable": len(evaluated_cases),
+        "not_evaluable": len(results) - len(evaluated_cases),
         "recall_at_k": (
-            round(sum(result["recall"] for result in evaluable) / len(evaluable), 4)
+            round(sum(result["recall"] for result in evaluated_cases) / len(evaluated_cases), 4)
             if evaluable
             else 0.0
         ),
         "mrr": (
-            round(sum(result["mrr"] for result in evaluable) / len(evaluable), 4)
+            round(sum(result["mrr"] for result in evaluated_cases) / len(evaluated_cases), 4)
             if evaluable
             else 0.0
         ),
-        "hits": sum(1 for result in evaluable if result["rank"]),
-        "misses": [result["id"] for result in evaluable if not result["rank"]],
+        "hits": sum(1 for result in evaluated_cases if result["rank"]),
+        "misses": [result["id"] for result in evaluated_cases if not result["rank"]],
         "mean_latency_ms": (
             round(sum(latencies) / len(latencies), 3) if latencies else 0.0
         ),
