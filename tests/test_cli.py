@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from kbstack import cli, fetch, usage
+
 
 def _json(proc):
     assert proc.returncode == 0, proc.stderr
@@ -348,6 +350,220 @@ def test_pipeline_without_index_skips_eval(cli, project):
     data = _json(cli(project, "pipeline", "--json"))
     steps = {step["step"]: step for step in data["steps"]}
     assert steps["eval"]["status"] == "skip"
+
+
+def test_sync_without_filters_updates_lock_statuses(project, monkeypatch, capsys):
+    results = {
+        "fixture-doc": fetch.FetchResult(
+            status="not-modified",
+            extra={
+                "status": "not-modified",
+                "error": "viejo",
+                "fetched_at": "2026-01-01T00:00:00Z",
+            },
+        ),
+        "fixture-book": fetch.FetchResult(
+            status="unsupported", extra={"status": "unsupported", "fetch": "git"}
+        ),
+        "fixture-local": fetch.FetchResult(
+            status="fetched",
+            path="corpus/raw/fixture-local/guide.txt",
+            extra={
+                "status": "fetched",
+                "path": "corpus/raw/fixture-local/guide.txt",
+            },
+        ),
+    }
+    seen = []
+
+    def fake_fetch(cfg, src, entry, check_only=False, limit=None):  # noqa: ARG001
+        seen.append(src.id)
+        return results[src.id]
+
+    monkeypatch.setattr(fetch, "fetch_source", fake_fetch)
+
+    assert cli.main(["sync", "--json"]) == 0
+
+    data = json.loads(capsys.readouterr().out)
+    assert seen == ["fixture-doc", "fixture-book", "fixture-local"]
+    assert data["sources"] == 3
+    lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
+    assert lock["sources"]["fixture-doc"]["status"] == "not-modified"
+    assert "error" not in lock["sources"]["fixture-doc"]
+    assert lock["sources"]["fixture-book"]["fetch"] == "git"
+    assert lock["sources"]["fixture-local"]["path"].endswith("guide.txt")
+
+
+def test_benchmark_without_index_fails(cli, project):
+    proc = cli(project, "benchmark")
+    assert proc.returncode == 1
+    assert "no hay índice" in proc.stderr
+
+
+def test_benchmark_human_with_hybrid(project, monkeypatch, capsys):
+    assert cli.main(["index"]) == 0
+    capsys.readouterr()
+    summary = {
+        "k": 5,
+        "recall_at_k": 0.5,
+        "mrr": 0.4,
+        "mean_latency_ms": 1.0,
+        "p95_latency_ms": 2.0,
+        "evaluable": 2,
+        "cases": 2,
+    }
+    monkeypatch.setattr(
+        cli.embeddings,
+        "benchmark",
+        lambda cfg, conn, k=None: {
+            "k": 5,
+            "fts": summary,
+            "hybrid": {**summary, "recall_at_k": 0.6, "mrr": 0.45},
+            "delta": {"recall_at_k": 0.1, "mrr": 0.05, "mean_latency_ms": 0.2},
+            "cost": {"chunks": 10, "build_seconds": 0.5, "chunks_per_second": 20.0},
+            "warning": "backend de prueba",
+        },
+    )
+
+    assert cli.main(["benchmark"]) == 0
+
+    out = capsys.readouterr().out
+    assert "FTS5" in out
+    assert "Híbrido" in out
+    assert "Delta:" in out
+    assert "Coste: 10 chunks" in out
+    assert "Aviso: backend de prueba" in out
+
+
+def test_human_note_outputs(capsys):
+    data = {
+        "note": "notes/a.md",
+        "target": "00-fixture.md",
+        "findings": [{"severity": "warn", "check": "snippets", "message": "revisar"}],
+        "snippets": [
+            {"ok": True, "line": 3, "engine": "tectonic"},
+            {"ok": False, "line": 7, "engine": "pdflatex"},
+        ],
+        "ok": True,
+        "dry_run": True,
+    }
+
+    cli._human_note(data)
+
+    out = capsys.readouterr().out
+    assert "Nota: notes/a.md -> references/00-fixture.md" in out
+    assert "[WARN ] snippets: revisar" in out
+    assert "[OK  ] snippet línea 3 (tectonic)" in out
+    assert "[FAIL] snippet línea 7 (pdflatex)" in out
+    assert "Dry-run: no se escribió nada" in out
+    assert "Revisión: OK" in out
+
+    cli._human_note({**data, "written": "references/00-fixture.md", "dry_run": False})
+    assert "Promovida a references/00-fixture.md" in capsys.readouterr().out
+
+
+def test_human_search_hybrid_rank(capsys):
+    cli._human_search(
+        {
+            "mode": "hybrid",
+            "results": [
+                {
+                    "score": 0.0325,
+                    "vector_score": 0.5,
+                    "doc_id": "d",
+                    "section": "",
+                    "page": 1,
+                    "snippet": "s",
+                }
+            ],
+        }
+    )
+
+    out = capsys.readouterr().out
+    assert "rrf=0.0325 vec=0.500" in out
+    assert "(sin sección)" in out
+
+
+def test_human_usage_views(capsys):
+    events = [
+        {
+            "ts": "2026-12-13T10:00:00Z",
+            "agent": "agent-a",
+            "command": "search",
+            "status": "ok",
+            "duration_ms": 10,
+            "results": 0,
+        },
+        {
+            "ts": "2026-12-13T11:00:00Z",
+            "agent": "agent-a",
+            "command": "get",
+            "status": "ok",
+            "documents": 1,
+            "chunks": 3,
+        },
+        {
+            "ts": "2026-12-12T09:00:00Z",
+            "agent": "agent-b",
+            "command": "validate",
+            "status": "error",
+            "duration_ms": 5,
+        },
+        {"command": "validate", "status": "ok"},
+    ]
+    data = usage.aggregate(events)
+    headers = {
+        "summary": "COMMAND",
+        "time": "TOTAL_MS",
+        "documents": "RETRIEVED",
+        "empty": "EMPTY_RATE",
+        "days": "DAY",
+    }
+    for view, header in headers.items():
+        cli._human_usage(view, data)
+        out = capsys.readouterr().out
+        assert "Uso: 4 eventos" in out
+        assert header in out
+
+    cli._human_usage("summary", data)
+    assert "sin etiqueta" in capsys.readouterr().out
+
+    filtered = usage.aggregate(events, since="520w", agent="agent-a", command="search")
+    cli._human_usage("summary", filtered)
+    out = capsys.readouterr().out
+    assert "desde 520w" in out
+    assert "agente=agent-a" in out
+    assert "comando=search" in out
+    assert "sin fecha válida" in out
+
+    cli._human_usage("summary", usage.aggregate([]))
+    assert "Sin eventos." in capsys.readouterr().out
+
+
+def test_keyboard_interrupt_records_interrupted(project, monkeypatch):
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setitem(cli.HANDLERS, "version", interrupt)
+
+    assert cli.main(["version"]) == 130
+
+    events = [
+        json.loads(line)
+        for line in (project / ".kb" / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert events[-1]["status"] == "interrupted"
+
+
+def test_unexpected_error_reraises_with_debug(project, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setitem(cli.HANDLERS, "version", boom)
+    monkeypatch.setenv("LATEXKB_DEBUG", "1")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        cli.main(["version"])
 
 
 def test_module_entrypoint(project):

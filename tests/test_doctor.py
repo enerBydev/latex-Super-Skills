@@ -55,3 +55,27 @@ def test_doctor_reports_missing_fts5(cfg, monkeypatch):
     monkeypatch.setattr(doctor.sqlite3, "connect", boom)
     data = doctor.run(cfg)
     assert _checks(data)["sqlite-fts5"]["status"] == "fail"
+
+
+def test_doctor_reports_embeddings_backend(cfg, monkeypatch):
+    monkeypatch.setitem(cfg.data, "embeddings", {"enabled": True, "backend": "fastembed"})
+    monkeypatch.setattr(
+        doctor.embeddings,
+        "backend_status",
+        lambda cfg: {"installed": False, "detail": "fastembed no instalado"},
+    )
+
+    data = doctor.run(cfg)
+
+    check = _checks(data)["embeddings"]
+    assert check["status"] == "warn"
+    assert check["detail"] == "fastembed no instalado"
+
+
+def test_doctor_warns_when_index_connection_is_none(cfg, monkeypatch):
+    index.build_index(cfg)
+    monkeypatch.setattr(doctor.store, "connect_readonly", lambda cfg: None)
+
+    data = doctor.run(cfg)
+
+    assert _checks(data)["index"]["status"] == "warn"

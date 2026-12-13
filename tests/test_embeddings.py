@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import sys
+import types
 
 import pytest
 
@@ -274,3 +276,188 @@ def test_benchmark_with_toy_backend(cfg, indexed):
     assert data["fts"]["mean_latency_ms"] >= 0
     assert data["hybrid"]["p95_latency_ms"] >= 0
     assert "recall_at_k" in data["delta"]
+
+
+class ToyBackend2(ToyBackend):
+    """Mismo nombre y modelo que ToyBackend, pero otra dimensión."""
+
+    dim = 2
+
+    def encode(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+
+class BrokenBackend(ToyBackend):
+    def encode(self, texts: list[str]) -> list[list[float]]:
+        return []
+
+
+def test_normalize_zero_vector():
+    assert embeddings._normalize([0.0, 0.0]) == [0.0, 0.0]
+
+
+def test_fastembed_backend_uses_module(monkeypatch):
+    class FakeTextEmbedding:
+        embedding_size = 3
+
+        def __init__(self, model_name):
+            self.model_name = model_name
+
+        def embed(self, texts):
+            return iter([[3.0, 4.0, 0.0] for _ in texts])
+
+    module = types.SimpleNamespace(TextEmbedding=FakeTextEmbedding)
+    monkeypatch.setitem(sys.modules, "fastembed", module)
+
+    backend = embeddings._FastEmbedBackend("modelo-falso")
+
+    assert backend.dim == 3
+    assert backend.encode(["x"])[0] == pytest.approx([0.6, 0.8, 0.0])
+
+
+def test_fastembed_backend_without_module(monkeypatch):
+    monkeypatch.setitem(sys.modules, "fastembed", None)
+
+    with pytest.raises(embeddings.EmbeddingError, match="no instalado"):
+        embeddings._FastEmbedBackend("modelo")
+
+
+def test_sentence_transformers_backend_uses_module(monkeypatch):
+    class FakeSentenceTransformer:
+        def __init__(self, model):
+            self.model = model
+
+        def get_sentence_embedding_dimension(self):
+            return 2
+
+        def encode(self, texts, convert_to_numpy=True, show_progress_bar=False):  # noqa: ARG002
+            return [[1.0, 1.0] for _ in texts]
+
+    module = types.SimpleNamespace(SentenceTransformer=FakeSentenceTransformer)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", module)
+
+    backend = embeddings._SentenceTransformersBackend("modelo-falso")
+
+    assert backend.dim == 2
+    assert backend.encode(["x"])[0] == pytest.approx([0.70710678, 0.70710678])
+
+
+def test_sentence_transformers_backend_without_module(monkeypatch):
+    monkeypatch.setitem(sys.modules, "sentence_transformers", None)
+
+    with pytest.raises(embeddings.EmbeddingError, match="no instalado"):
+        embeddings._SentenceTransformersBackend("modelo")
+
+
+def test_load_backend_passes_model_override(monkeypatch):
+    class FakeBackend:
+        name = "fake"
+        dim = 1
+
+        def __init__(self, model):
+            self.model = model
+
+    monkeypatch.setitem(embeddings.BACKENDS, "fake", FakeBackend)
+
+    assert embeddings.load_backend(embeddings.Settings(backend="fake", model="m1")).model == "m1"
+    assert embeddings.load_backend(embeddings.Settings(backend="fake"), model="m2").model == "m2"
+
+
+def test_backend_status_reports_installed_detail(cfg, monkeypatch):
+    monkeypatch.setattr(embeddings.importlib.util, "find_spec", lambda name: object())
+
+    status = embeddings.backend_status(cfg)
+
+    assert status["installed"] is True
+    assert "instalado" in status["detail"]
+
+
+def test_build_rebuilds_on_dimension_change(cfg, indexed):
+    conn = store.connect(cfg)
+    try:
+        embeddings.build(cfg, conn, backend=ToyBackend())
+        changed = embeddings.build(cfg, conn, backend=ToyBackend2())
+        dims = {row[0] for row in conn.execute("SELECT DISTINCT dim FROM chunk_embeddings")}
+    finally:
+        conn.close()
+    assert changed["dim"] == 2
+    assert changed["embedded"] == indexed["chunks"]
+    assert dims == {2}
+
+
+def test_build_ignores_invalid_previous_seconds(cfg, indexed):
+    key = embeddings.model_key(ToyBackend())
+    conn = store.connect(cfg)
+    try:
+        store.set_meta(conn, f"embeddings:{key}:build_seconds", "no-numero")
+        conn.commit()
+        data = embeddings.build(cfg, conn, backend=ToyBackend())
+        seconds = float(store.get_meta(conn, f"embeddings:{key}:build_seconds"))
+    finally:
+        conn.close()
+    assert data["embedded"] == indexed["chunks"]
+    assert seconds >= 0
+
+
+def test_build_rejects_incomplete_backend_output(cfg, indexed):
+    conn = store.connect(cfg)
+    try:
+        with pytest.raises(embeddings.EmbeddingError, match="vectores"):
+            embeddings.build(cfg, conn, backend=BrokenBackend())
+    finally:
+        conn.close()
+
+
+def test_build_reports_progress(cfg, indexed):
+    progress: list[tuple[int, int]] = []
+    conn = store.connect(cfg)
+    try:
+        embeddings.build(
+            cfg,
+            conn,
+            backend=ToyBackend(),
+            batch_size=2,
+            progress=lambda done, total: progress.append((done, total)),
+        )
+    finally:
+        conn.close()
+    assert progress
+    assert progress[-1] == (indexed["chunks"], indexed["chunks"])
+    assert progress[0][0] <= progress[0][1]
+
+
+def test_snippet_centers_on_found_token():
+    text = "prefijo " * 30 + "tabularray al final"
+
+    snippet = embeddings._snippet(text, "tabularray")
+
+    assert "tabularray" in snippet
+    assert snippet.startswith("…")
+
+
+def test_hybrid_search_skips_dangling_embedding(cfg, indexed):
+    conn = store.connect(cfg)
+    try:
+        embeddings.build(cfg, conn, backend=ToyBackend())
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute(
+            "INSERT INTO chunk_embeddings(chunk_id, model, dim, vector, updated_at) "
+            "VALUES(?, ?, ?, ?, '')",
+            (999999, embeddings.model_key(ToyBackend()), 3, embeddings.pack_vector([0.0, 1.0, 0.0])),
+        )
+        conn.commit()
+        results = embeddings.hybrid_search(conn, "matematicas", ToyBackend(), limit=5)
+    finally:
+        conn.close()
+    assert results
+    assert all(row["chunk_id"] != 999999 for row in results)
+
+
+def test_benchmark_warns_when_embeddings_not_indexed(cfg, indexed):
+    conn = store.connect(cfg)
+    try:
+        data = embeddings.benchmark(cfg, conn, k=5, backend=ToyBackend())
+    finally:
+        conn.close()
+    assert data["hybrid"] is None
+    assert "no hay embeddings indexados" in data["warning"]

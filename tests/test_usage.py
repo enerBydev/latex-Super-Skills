@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+import pytest
+
 from kbstack import trace, usage
 
 
@@ -197,3 +199,29 @@ def test_usage_cli_rejects_bad_window(cli, project):
     proc = cli(project, "usage", "--since", "ayer")
     assert proc.returncode == 2
     assert "ventana inválida" in proc.stderr
+
+
+def test_parse_since_naive_iso_and_overflow():
+    parsed = usage.parse_since("2026-12-13T12:00:00")
+
+    assert parsed == datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    with pytest.raises(ValueError, match="fuera de rango"):
+        usage.parse_since("999999999999999999999w")
+
+
+def test_event_view_infers_empty_from_results():
+    assert usage.event_view({"command": "search", "status": "ok", "results": 0})["empty"] is True
+    assert usage.event_view({"command": "search", "status": "ok", "results": 2})["empty"] is False
+
+
+def test_aggregate_counts_invalid_events_and_undated():
+    data = usage.aggregate([1, "x", {"command": "validate", "status": "ok"}])
+
+    assert data["source"]["invalid_events"] == 2
+    assert data["totals"]["events"] == 1
+    assert data["agents"]["unknown"]["last_seen"] is None
+
+
+def test_percentile_single_and_empty():
+    assert usage._percentile([], 0.5) is None
+    assert usage._percentile([7.0], 0.95) == 7.0

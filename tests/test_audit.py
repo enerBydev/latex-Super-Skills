@@ -243,3 +243,37 @@ def test_repo_files_excludes_generated_artifacts(cfg):
     assert ".coverage" not in files
     assert "coverage.xml" not in files
     assert "kb.toml" in files
+
+
+def test_repo_files_prefers_git_ls_files(tmp_path, monkeypatch):
+    (tmp_path / ".git").write_text("gitdir: x\n", encoding="utf-8")
+
+    class Proc:
+        returncode = 0
+        stdout = "a.txt\0b/c.txt\0"
+
+    monkeypatch.setattr(audit.subprocess, "run", lambda *args, **kwargs: Proc())
+
+    assert audit.repo_files(tmp_path) == {"a.txt", "b/c.txt"}
+
+
+def test_repo_files_falls_back_when_git_fails(tmp_path, monkeypatch):
+    (tmp_path / ".git").write_text("gitdir: x\n", encoding="utf-8")
+    (tmp_path / "keep.txt").write_text("x", encoding="utf-8")
+
+    class Proc:
+        returncode = 1
+        stdout = ""
+
+    monkeypatch.setattr(audit.subprocess, "run", lambda *args, **kwargs: Proc())
+
+    assert audit.repo_files(tmp_path) == {"keep.txt"}
+
+
+def test_repo_files_excludes_nested_generated_dirs(tmp_path):
+    cache = tmp_path / "tools" / "__pycache__"
+    cache.mkdir(parents=True)
+    (cache / "x.pyc").write_bytes(b"x")
+    (tmp_path / "tools" / "keep.py").write_text("x", encoding="utf-8")
+
+    assert audit.repo_files(tmp_path) == {"tools/keep.py"}

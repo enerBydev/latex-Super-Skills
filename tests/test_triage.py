@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from kbstack import triage
+from kbstack import cli, triage
 
 ISSUES = [
     {
@@ -215,3 +215,216 @@ def test_cli_triage_strict_and_resolve(cli, project, tmp_path):
 
     empty = cli(project, "triage", "--strict", "--json")
     assert empty.returncode == 0
+
+
+def test_pending_without_inbox_directory(cfg, project):
+    (project / "inbox" / ".gitkeep").unlink()
+    (project / "inbox").rmdir()
+
+    assert triage.pending(cfg) == []
+
+
+def test_parse_report_truncates_long_summary(project):
+    path = write_report(project, "long.md", message="x" * 200)
+
+    report = triage.parse_report(path)
+
+    assert len(report.summary) == 160
+    assert report.summary.endswith("...")
+
+
+def test_issues_from_data_accepts_wrapper_and_rejects_garbage():
+    assert [issue.number for issue in triage.issues_from_data({"issues": ISSUES})] == [5, 9, 16]
+    with pytest.raises(triage.TriageError, match="lista JSON"):
+        triage.issues_from_data("no-lista")
+    with pytest.raises(triage.TriageError, match="inválida"):
+        triage.issues_from_data([{"title": "sin number"}])
+
+
+def test_load_issues_reports_unreadable_snapshot(tmp_path):
+    with pytest.raises(triage.TriageError, match="no se pudo leer"):
+        triage.load_issues(tmp_path / "no-existe.json")
+    broken = tmp_path / "broken.json"
+    broken.write_text("{no-json", encoding="utf-8")
+    with pytest.raises(triage.TriageError, match="no se pudo leer"):
+        triage.load_issues(broken)
+
+
+def test_github_issues_reads_gh_output(cfg, monkeypatch):
+    calls = []
+
+    class Proc:
+        returncode = 0
+        stdout = json.dumps(ISSUES)
+        stderr = ""
+
+    def fake_run(command, **kwargs):  # noqa: ARG001 - misma firma que subprocess.run
+        calls.append(command)
+        return Proc()
+
+    monkeypatch.setattr(triage.subprocess, "run", fake_run)
+
+    issues = triage.github_issues(cfg, limit=7)
+
+    assert [issue.number for issue in issues] == [5, 9, 16]
+    assert calls[0][:3] == ["gh", "issue", "list"]
+    assert "7" in calls[0]
+
+
+def test_github_issues_reports_failures(cfg, monkeypatch):
+    def missing_gh(command, **kwargs):  # noqa: ARG001
+        raise OSError("gh ausente")
+
+    monkeypatch.setattr(triage.subprocess, "run", missing_gh)
+    with pytest.raises(triage.TriageError, match="no se pudo ejecutar gh"):
+        triage.github_issues(cfg)
+
+    class Failed:
+        returncode = 1
+        stdout = ""
+        stderr = "sin auth"
+
+    monkeypatch.setattr(triage.subprocess, "run", lambda *args, **kwargs: Failed())
+    with pytest.raises(triage.TriageError, match="sin auth"):
+        triage.github_issues(cfg)
+
+    class BadJson:
+        returncode = 0
+        stdout = "no-json"
+        stderr = ""
+
+    monkeypatch.setattr(triage.subprocess, "run", lambda *args, **kwargs: BadJson())
+    with pytest.raises(triage.TriageError, match="JSON inválido"):
+        triage.github_issues(cfg)
+
+
+def test_explicit_issue_word_form():
+    issues = triage.issues_from_data(ISSUES)
+
+    assert triage.explicit_issue_numbers("ver issue 16 y también #5", issues) == [5, 16]
+
+
+def test_reference_hints_without_references_dir(cfg, project):
+    for path in (project / "references").iterdir():
+        path.unlink()
+    (project / "references").rmdir()
+
+    assert triage.reference_hints(cfg, "references/00-fixture.md") == []
+
+
+def test_classify_error_idea_and_unknown_kinds(cfg):
+    error = plan_for(cfg, "el índice revienta", kind="error")
+    assert error["recommended"] == "issue"
+    assert error["options"] == ["issue"]
+
+    idea = plan_for(cfg, "podríamos añadir OCR", kind="idea")
+    assert idea["recommended"] == "issue"
+    assert idea["options"] == ["issue", "discard"]
+
+    unknown = plan_for(cfg, "algo raro", kind="raro")
+    assert unknown["recommended"] == "needs-human"
+    assert unknown["options"] == ["issue", "reference", "source", "discard"]
+
+
+def test_gap_with_registered_source_recommends_source(cfg):
+    entry = plan_for(cfg, "la fuente fixture-doc no cubre tablas")
+
+    assert entry["source_hints"] == ["fixture-doc"]
+    assert entry["recommended"] == "source"
+    assert "fuentes registradas" in entry["reason"]
+
+
+def test_render_markdown_includes_citations_and_hints(cfg, project):
+    write_report(project, "a.md", message="ver #16, fixture-doc y references/00-fixture.md")
+    plan = triage.build_plan(cfg, triage.issues_from_data(ISSUES))
+
+    markdown = triage.render_markdown(plan)
+
+    assert "issues citadas:" in markdown
+    assert "fuentes mencionadas: fixture-doc" in markdown
+    assert "referencias mencionadas: references/00-fixture.md" in markdown
+
+
+def test_read_ledger_without_file(cfg):
+    assert triage.read_ledger(cfg) == []
+
+
+def test_resolve_requires_destination_fields(cfg, project):
+    path = write_report(project, "targets.md")
+
+    with pytest.raises(triage.TriageError, match="--issue"):
+        triage.resolve(cfg, path.name, "issue")
+    with pytest.raises(triage.TriageError, match="--source"):
+        triage.resolve(cfg, path.name, "source")
+    with pytest.raises(triage.TriageError, match="--reference"):
+        triage.resolve(cfg, path.name, "reference")
+    with pytest.raises(triage.TriageError, match="destino inválido"):
+        triage.resolve(cfg, path.name, "otro")
+
+    assert path.is_file()
+
+
+def test_resolve_missing_report(cfg):
+    with pytest.raises(triage.TriageError, match="no encontrado"):
+        triage.resolve(cfg, "no-existe.md", "discard", note="x")
+
+
+def test_resolve_collision_keeps_both_reports(cfg, project):
+    first = write_report(project, "dup.md", message="primero")
+    triage.resolve(cfg, first.name, "discard", note="duplicado")
+    second = write_report(project, "dup.md", message="segundo")
+
+    entry = triage.resolve(cfg, second.name, "discard", note="otra vez")
+
+    assert entry["archived"].startswith("inbox/processed/dup-")
+    assert (project / entry["archived"]).is_file()
+    assert (project / "inbox" / "processed" / "dup.md").is_file()
+
+
+def test_cli_triage_human_list_and_report(cli, project, tmp_path):
+    assert "Inbox vacío." in cli(project, "triage", "list").stdout
+
+    write_report(project, "a.md", message="OCR de PDFs escaneados")
+    listed = cli(project, "triage", "list")
+    assert "a.md" in listed.stdout
+
+    no_write = cli(project, "triage", "--no-write")
+    assert "Pendientes: 1" in no_write.stdout
+    assert "Artefactos:" not in no_write.stdout
+
+    issues = write_issues(tmp_path)
+    human = cli(project, "triage", "--issues", str(issues))
+    assert human.returncode == 0, human.stderr
+    assert "Pendientes: 1" in human.stdout
+    assert "Artefactos: reports/triage/triage.json, reports/triage/triage.md" in human.stdout
+
+
+def test_cli_triage_resolve_requires_report_and_disposition(cli, project):
+    proc = cli(project, "triage", "resolve")
+    assert proc.returncode == 2
+    assert "falta el reporte" in proc.stderr
+
+    proc = cli(project, "triage", "resolve", "a.md")
+    assert proc.returncode == 2
+    assert "falta --as" in proc.stderr
+
+
+def test_cli_triage_resolve_issue_requires_snapshot(cli, project):
+    report = write_report(project, "c.md")
+
+    proc = cli(project, "triage", "resolve", report.name, "--as", "issue", "--issue", "16")
+
+    assert proc.returncode == 1
+    assert "snapshot" in proc.stderr
+    assert report.is_file()
+
+
+def test_cli_triage_github_snapshot(project, monkeypatch, capsys):
+    write_report(project, "d.md", message="OCR de PDFs escaneados")
+    monkeypatch.setattr(triage, "github_issues", lambda cfg: triage.issues_from_data(ISSUES))
+
+    assert cli.main(["triage", "--github", "--json"]) == 0
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["plan"]["issues"]["snapshot"] == 3
+    assert (project / "reports" / "triage" / "issues.json").is_file()

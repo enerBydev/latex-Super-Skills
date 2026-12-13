@@ -412,3 +412,85 @@ def test_mcp_rejects_non_object_message(project):
     )
     assert proc.returncode == 0
     assert json.loads(proc.stdout)["error"]["code"] == -32600
+
+
+def test_mcp_prompts_compare_cite_and_argument_errors(project):
+    responses = _run_mcp(
+        project,
+        [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18"},
+            },
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "prompts/get",
+                "params": {"name": "kb_compare", "arguments": {"options": "booktabs vs tabularray"}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "prompts/get",
+                "params": {
+                    "name": "kb_compare",
+                    "arguments": {"options": "a vs b", "criteria": "licencia"},
+                },
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "prompts/get",
+                "params": {"name": "kb_cite", "arguments": {"doc_id": "fixture-doc"}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "prompts/get",
+                "params": {"name": "kb_answer", "arguments": {"question": 42}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "prompts/get",
+                "params": {"name": "kb_answer", "arguments": {"question": "   "}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "prompts/get",
+                "params": {"name": "kb_answer", "arguments": [1]},
+            },
+        ],
+    )
+    compare = responses[2]["result"]["messages"][0]["content"]["text"]
+    assert "booktabs vs tabularray" in compare
+    assert "robustez, rendimiento, mantenimiento y licencia" in compare
+    assert "licencia" in responses[3]["result"]["messages"][0]["content"]["text"]
+    cite = responses[4]["result"]["messages"][0]["content"]["text"]
+    assert "Documento: fixture-doc" in cite
+    assert responses[5]["error"]["code"] == -32602
+    assert responses[6]["error"]["code"] == -32602
+    assert responses[7]["error"]["code"] == -32602
+
+
+def test_mcp_resource_registry_error(project):
+    (project / "sources" / "registry.toml").write_text("[[source]\n", encoding="utf-8")
+
+    responses = _run_mcp(
+        project,
+        [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "resources/read",
+                "params": {"uri": "kb://status"},
+            },
+        ],
+    )
+
+    assert responses[1]["error"]["code"] == -32000
+    assert "registry.toml" in responses[1]["error"]["message"]

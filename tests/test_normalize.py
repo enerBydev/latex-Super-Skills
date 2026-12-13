@@ -197,6 +197,44 @@ def test_ocr_pdf_limits_pages_and_sorts_numerically(tmp_path, monkeypatch):
     assert text.index("page-1.png") < text.index("page-2.png") < text.index("page-10.png")
 
 
+def test_run_tool_oserror_becomes_normalize_error(monkeypatch):
+    def boom(*args, **kwargs):
+        raise OSError("sin permiso")
+
+    monkeypatch.setattr(normalize.subprocess, "run", boom)
+
+    with pytest.raises(normalize.NormalizeError, match="no se pudo ejecutar"):
+        normalize._run_tool(["x"], 1, "tool")
+
+
+def test_ocr_pdf_without_rendered_pages(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(
+        normalize.subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 0, "", "")
+    )
+
+    with pytest.raises(normalize.NormalizeError, match="no generó páginas"):
+        normalize._ocr_pdf(pdf, normalize.OcrOptions(enabled=True))
+
+
+def test_ocr_pdf_without_extracted_text(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize.shutil, "which", lambda name: f"/usr/bin/{name}")
+
+    def fake_run(cmd, **kwargs):  # noqa: ARG001
+        if Path(cmd[0]).name == "pdftoppm":
+            (Path(cmd[-1]).parent / "page-1.png").write_bytes(b"png")
+        return subprocess.CompletedProcess(cmd, 0, "   ", "")
+
+    monkeypatch.setattr(normalize.subprocess, "run", fake_run)
+
+    with pytest.raises(normalize.NormalizeError, match="no extrajo texto"):
+        normalize._ocr_pdf(pdf, normalize.OcrOptions(enabled=True))
+
+
 def _scanned_pdf(path: Path) -> Path:
     """PDF solo-imagen (sin capa de texto), generado localmente con Pillow."""
     Image = pytest.importorskip("PIL.Image")
