@@ -16,6 +16,8 @@ versionado [SemVer](https://semver.org/lang/es/).
   `usage` con vistas de resumen, tiempo, documentos recuperados y búsquedas sin
   resultados. Los eventos nuevos sanean los argumentos sensibles y los antiguos
   se agrupan como `unknown`/`unmeasured`.
+- Glosario compartido `references/17-glosario.md` con IDs estables
+  (`tex:pkg:`, `tex:concept:`, `tex:err:`) y test de validación.
 - GitFlow operativo con ramas `main`, `develop` y `staging`.
 - Política de PRs como código testeable (`kbstack.policy`): topología de ramas y
   títulos Conventional Commits.

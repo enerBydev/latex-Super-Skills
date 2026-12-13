@@ -31,6 +31,7 @@ resumen, los ordenan y apuntan a la fuente.
 | `11-pdf-accesible.md` | PDF/UA, tagging, metadatos |
 | `12-editorial-revistas.md` | Papers, sumisión, camera-ready |
 | `13-comunidad-practica.md` | Cómo preguntar, aprender y contribuir |
+| `17-glosario.md` | Términos, paquetes y errores con ID estable |
 
 ## Jerarquía de verdad
 

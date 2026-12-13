@@ -81,6 +81,9 @@ Para trazas profundas (¡generan logs enormes!):
 
 ## Catálogo de errores
 
+Cada entrada tiene un ID estable en el [glosario compartido](17-glosario.md#errores)
+(por ejemplo, `tex:err:undefined-control-sequence`).
+
 | Mensaje | Causa | Arreglo |
 |---|---|---|
 | `Undefined control sequence` | comando/paquete ausente o typo | carga el paquete, revisa la barra invertida |

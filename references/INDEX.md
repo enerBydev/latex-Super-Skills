@@ -22,6 +22,7 @@ Verificado: 2026-12-13 · Fuente de verdad: cada archivo declara `sources:` y
 | [14](14-beamer.md) | beamer | preparas diapositivas, overlays o temas |
 | [15](15-tesis.md) | Tesis | portada, capítulos, bibliografía de tesis |
 | [16](16-papers.md) | Papers | artículo de revista, envío, revisores |
+| [17](17-glosario.md) | Glosario | necesitas un ID o término estable |
 
 ## Reglas
 

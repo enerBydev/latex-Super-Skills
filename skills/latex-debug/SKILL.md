@@ -31,6 +31,9 @@ sources: [tex-faq, tex-se, chktex, latexmk, latex-project-docs]
 
 ## Catálogo rápido de errores
 
+IDs estables de estos mensajes en el [glosario de errores](../../references/17-glosario.md#errores)
+(por ejemplo, `tex:err:overfull-hbox`).
+
 | Error | Causa habitual | Arreglo |
 |---|---|---|
 | `Undefined control sequence` | Comando o paquete no cargado, o typo | Carga el paquete; revisa `\` vs `\\` |

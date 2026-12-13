@@ -40,7 +40,9 @@ carga dos como máximo y no repitas contenido: cada tema tiene un dueño.
 ## Protocolo de carga
 
 1. Elige la skill de la tabla (una, o dos si la tarea cruza fronteras).
-2. Abre `references/INDEX.md` y carga **solo** la referencia indicada.
+2. Abre `references/INDEX.md` y carga **solo** la referencia indicada; para
+   términos con ID estable (`tex:pkg:...`, `tex:err:...`) usa
+   `references/17-glosario.md`.
 3. Las referencias son una instantánea con fecha (`last_verified`). Si el tema
    puede haber cambiado de versión, contrasta con la fuente oficial: CTAN,
    https://www.latex-project.org o la documentación local (`texdoc <pkg>`).
