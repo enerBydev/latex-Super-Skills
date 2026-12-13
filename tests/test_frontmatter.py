@@ -63,3 +63,29 @@ def test_no_frontmatter_returns_body():
 def test_unclosed_frontmatter_raises():
     with pytest.raises(frontmatter.FrontmatterError):
         frontmatter.split_frontmatter("---\nname: x\n# sin cierre\n")
+
+
+def test_parse_block_edge_cases():
+    text = (
+        "---\n"
+        "# comentario\n"
+        "\n"
+        "  huérfana: x\n"
+        "sin-dos-puntos\n"
+        "vacia:\n"
+        "lista:\n"
+        "  - a\n"
+        "\n"
+        "  - b\n"
+        "fin: y\n"
+        "pliegue: >\n"
+        "  uno\n"
+        "\n"
+        "  dos\n"
+        "---\n"
+    )
+    meta = frontmatter.parse(text)
+    assert meta["vacia"] == ""
+    assert meta["lista"] == ["a", "b"]
+    assert meta["fin"] == "y"
+    assert meta["pliegue"] == "uno\ndos"

@@ -11,7 +11,7 @@ description: >
 version: 0.1.0
 domain: router
 requires: []
-related: [latex-core, latex-math, latex-tables, latex-bib, latex-graphics, latex-debug]
+related: [latex-core, latex-math, latex-tables, latex-bib, latex-graphics, latex-debug, latex-beamer, latex-thesis, latex-paper]
 sources: [latex-project-docs, ctan, texlive-local, tex-se]
 ---
 
@@ -24,12 +24,15 @@ después **como máximo dos** skills de dominio.
 
 | Señal en la tarea | Cargar |
 |---|---|
-| Estructura de documento, clases, paquetes, errores generales, tesis plantillas | `latex-core` |
+| Estructura de documento, clases, paquetes, errores generales | `latex-core` |
 | Ecuaciones, amsmath, alineación, símbolos, unicode-math, unidades | `latex-math` |
 | Tablas, booktabs, tabularray, longtable, columnas S | `latex-tables` |
 | Citas, biblatex, biber, BibTeX, .bib, JabRef/Zotero | `latex-bib` |
 | TikZ, pgfplots, figuras, PSTricks, Asymptote, diagramas | `latex-graphics` |
 | Log, errores de compilación, overfull/underfull, fuentes, biber roto | `latex-debug` |
+| Presentaciones, diapositivas, beamer, overlays, póster | `latex-beamer` |
+| Tesis, tesina, memoria, portada, capítulos, depósito | `latex-thesis` |
+| Paper, artículo de revista, envío, revisores, arXiv | `latex-paper` |
 
 Si la tarea cruza dos dominios (p. ej. tabla con unidades → tables + math),
 carga dos como máximo y no repitas contenido: cada tema tiene un dueño.
@@ -37,7 +40,9 @@ carga dos como máximo y no repitas contenido: cada tema tiene un dueño.
 ## Protocolo de carga
 
 1. Elige la skill de la tabla (una, o dos si la tarea cruza fronteras).
-2. Abre `references/INDEX.md` y carga **solo** la referencia indicada.
+2. Abre `references/INDEX.md` y carga **solo** la referencia indicada; para
+   términos con ID estable (`tex:pkg:...`, `tex:err:...`) usa
+   `references/17-glosario.md`.
 3. Las referencias son una instantánea con fecha (`last_verified`). Si el tema
    puede haber cambiado de versión, contrasta con la fuente oficial: CTAN,
    https://www.latex-project.org o la documentación local (`texdoc <pkg>`).

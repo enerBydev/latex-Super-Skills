@@ -2,6 +2,8 @@
 # Esquema: ver docs/public/reference/020-source-registry.md.
 # Regla de licencias: los libros y obras con copyright son pointer-only
 # (se referencian por metadatos; su texto nunca se empaqueta).
+# fetch = "git" no está implementado: sync marca la fuente como "unsupported"
+# (nunca descarga la página HTML del repositorio). Usa su documentación publicada.
 
 # --------------------------------------------------------------------------- #
 # Documentación oficial y local
@@ -163,6 +165,7 @@ license = "Artistic-2.0"
 priority = "P0"
 update = "monthly"
 fetch = "git"
+notes = "fetch=git no implementado: latexkb no clona el repositorio ni empaqueta su página HTML; consulta la documentación publicada de biber."
 tags = ["bibliography", "biber"]
 
 [[source]]
@@ -501,7 +504,78 @@ license = "Ver sitio"
 priority = "P1"
 update = "monthly"
 fetch = "http"
+packaging = "pointer-only"
 tags = ["spanish", "community", "documentation"]
+notes = "Sitio oficial inaccesible desde el entorno de trabajo (2026-12-13) y sin licencia explícita: se conserva como puntero. El contenido indexable de CervanTeX se adquiere con cervantex-faq (LPPL, CTAN faq-es)."
+
+# --------------------------------------------------------------------------- #
+# Fuentes en español (corpus hispanohablante)
+# --------------------------------------------------------------------------- #
+
+[[source]]
+id = "wikibooks-latex-es"
+title = "Wikibooks: Manual de LaTeX (español)"
+kind = "community"
+url = "https://es.wikibooks.org/wiki/Manual_de_LaTeX"
+license = "CC-BY-SA-4.0"
+priority = "P1"
+update = "monthly"
+fetch = "http"
+owner = "Wikibooks (Wikimedia)"
+tags = ["spanish", "tutorial", "wiki"]
+notes = "Página principal del manual. Alternativa REST (HTML limpio): https://es.wikibooks.org/api/rest_v1/page/html/Manual_de_LaTeX"
+
+[[source]]
+id = "wikibooks-latex-es-matematicas"
+title = "Wikibooks: Manual de LaTeX/Fórmulas matemáticas (español)"
+kind = "community"
+url = "https://es.wikibooks.org/wiki/Manual_de_LaTeX/F%C3%B3rmulas_matem%C3%A1ticas"
+license = "CC-BY-SA-4.0"
+priority = "P2"
+update = "monthly"
+fetch = "http"
+owner = "Wikibooks (Wikimedia)"
+tags = ["spanish", "math", "wiki"]
+
+[[source]]
+id = "wikibooks-latex-es-tablas"
+title = "Wikibooks: Manual de LaTeX/Tablas (español)"
+kind = "community"
+url = "https://es.wikibooks.org/wiki/Manual_de_LaTeX/Escribiendo_texto/Tablas"
+license = "CC-BY-SA-4.0"
+priority = "P2"
+update = "monthly"
+fetch = "http"
+owner = "Wikibooks (Wikimedia)"
+tags = ["spanish", "tables", "wiki"]
+
+[[source]]
+id = "lshort-spanish"
+title = "La introducción no-tan-corta a LaTeX2e (traducción al español)"
+kind = "community"
+url = "https://mirror.ctan.org/info/lshort/spanish/lshort-a4.pdf"
+license = "GPL-2.0-or-later"
+priority = "P1"
+update = "manual"
+fetch = "http"
+ctan = "lshort-spanish"
+owner = "Tobias Oetiker et al.; traducción de Carlos Carleos y colaboradores"
+tags = ["spanish", "intro", "tutorial", "free"]
+notes = "Traducción libre (GPL-2.0+) de lshort, versión 5.03 (2014). Se indexa el texto completo. Alternativa tamaño carta: https://mirror.ctan.org/info/lshort/spanish/lshort-letter.pdf"
+
+[[source]]
+id = "cervantex-faq"
+title = "FAQ de CervanTeX (grupo de usuarios TeX en español)"
+kind = "community"
+url = "https://mirror.ctan.org/help/es-tex-faq/FAQ-CervanTeX.pdf"
+license = "LPPL-1.3c"
+priority = "P1"
+update = "yearly"
+fetch = "http"
+ctan = "faq-es"
+owner = "CervanTeX"
+tags = ["spanish", "faq", "community"]
+notes = "FAQ histórica de CervanTeX (v1.97, 2006); licencia LPPL según los metadatos de CTAN (paquete faq-es). Alternativas en el mismo directorio: FAQ-CervanTeX.html y .tex."
 
 # --------------------------------------------------------------------------- #
 # Libros (pointer-only: metadatos y enlace, nunca el texto)

@@ -1,0 +1,71 @@
+% Dominio: tesis (book). Compila con pdfLaTeX en una pasada.
+\documentclass[12pt,a4paper,twoside]{book}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=3cm]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\onehalfspacing
+
+\title{Tesis de ejemplo}
+\author{Autor de Ejemplo}
+\date{\today}
+
+\begin{document}
+\frontmatter
+\maketitle
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter{Resumen}
+Resumen breve de la tesis y de sus aportaciones.
+
+\mainmatter
+\chapter{Introducción}
+\section{Motivación}
+Texto con una cita~\cite{knuth1984} y una referencia al método
+en la sección~\ref{sec:metodo}.
+
+\section{Método}\label{sec:metodo}
+Una ecuación de ejemplo:
+\begin{equation}
+  E = mc^2.
+\end{equation}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Datos de ejemplo}
+  \begin{tabular}{lr}
+    \toprule
+    Muestra & Valor \\
+    \midrule
+    A & 1.0 \\
+    B & 2.0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \rule{6cm}{3cm}
+  \caption{Figura de ejemplo sin archivo externo.}
+\end{figure}
+
+\chapter{Conclusiones}
+Cierre del documento.
+
+\appendix
+\chapter{Datos adicionales}
+Material de apéndice.
+
+\backmatter
+\begin{thebibliography}{9}
+\bibitem{knuth1984} D.~E. Knuth. \emph{The \TeX book}.
+  Addison-Wesley, 1984.
+\end{thebibliography}
+\end{document}

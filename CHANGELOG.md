@@ -6,6 +6,86 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Añadido
+
+- GitFlow con main, develop y staging; políticas de rama y título como código.
+- CI/CD: matriz Python 3.11/3.12, concurrencia, permisos mínimos, Actions pinneadas
+  por SHA, CodeQL, Release con dry-run, back-merge automático, Dependabot y plantillas.
+- Triage de inbox, métricas de uso por agente, MCP con recursos y prompts.
+- OCR opcional, empaquetado reproducible, embeddings híbridos opcionales.
+- Flujo de notas destiladas, glosario compartido, spokes latex-beamer,
+  latex-thesis y latex-paper, y 3 referencias nuevas.
+- Cobertura medida: 98 % (umbral 95 %); suite de 336 tests.
+- 20 issues del backlog implementadas, verificadas de forma independiente e integradas.
+
+### Corregido
+
+- eval: recall y MRR se calculan solo sobre casos evaluables.
+- audit: el manifiesto se genera desde archivos de git; .git de worktrees excluido.
+- doctor ya no aborta con un índice ilegible.
+- search --hybrid degrada a FTS5 con índices antiguos.
+
+### Añadido
+
+- Servidor MCP con recursos (`kb://status`, `kb://sources[/{id}]`,
+  `kb://documents[/{doc_id}]`) y prompts (`kb_answer`, `kb_explain`,
+  `kb_troubleshoot`, `kb_compare`, `kb_cite`) además de las herramientas,
+  probados con JSON-RPC por stdio y con el SDK oficial de MCP.
+- Métricas de uso por agente sobre las trazas (`LATEXKB_AGENT`): comando
+  `usage` con vistas de resumen, tiempo, documentos recuperados y búsquedas sin
+  resultados. Los eventos nuevos sanean los argumentos sensibles y los antiguos
+  se agrupan como `unknown`/`unmeasured`.
+- Glosario compartido `references/17-glosario.md` con IDs estables
+  (`tex:pkg:`, `tex:concept:`, `tex:err:`) y test de validación.
+- GitFlow operativo con ramas `main`, `develop` y `staging`.
+- Política de PRs como código testeable (`kbstack.policy`): topología de ramas y
+  títulos Conventional Commits.
+- Workflows `PR Policy`, `Release`, `Sync Main to Develop` y `CodeQL`.
+- CI por ramas con matriz Python 3.11/3.12, concurrencia, permisos mínimos,
+  Actions pinneadas por SHA y jobs de instalador/workflow lint.
+- Dependabot para GitHub Actions apuntando a `develop`.
+- Plantilla de PR y formularios de issue (bug, CI/CD, feature).
+- Documentación pública de branching, desarrollo y releases.
+- Triage de inbox (`latexkb triage`): clasifica reportes, los enlaza con issues
+  existentes y cierra solo lo procesado explícitamente, con ledger trazable.
+- Flujo de notas destiladas `notes/` → revisión → `references/` con
+  `latexkb notes list|review|promote`: valida frontmatter, fuentes, presupuesto,
+  contenido y compila cada snippet LaTeX con un motor local antes de publicar.
+- Embeddings híbridos opcionales junto a FTS5 (`kbstack.embeddings`):
+  backends `fastembed`/`sentence-transformers` con carga perezosa, fusión RRF,
+  `index --embeddings`, `search --hybrid`, comando `benchmark` y degradación
+  con aviso claro cuando no hay backend.
+
+### Cambiado
+
+- `PLAN.md` y `BACKLOG.md` se movieron al repositorio interno
+  `docs/internal`; el backlog vive ahora como 21 GitHub Issues enlazadas.
+- Golden set de recuperación ampliado de 12 a 28 casos (`evals/golden.toml`):
+  una entrada por referencia, 6 casos de error de compilación y alternativas
+  locales/remotas reales. Nuevos tests en `tests/test_evals.py` verifican
+  cobertura de referencias, IDs del registry y mínimos de casos.
+- Medición del golden set. Solo documentación local de TinyTeX: 2 de 28 casos
+  evaluables (KOMA-Script), recall@5 = 1.0. Con 20 fuentes remotas de muestra:
+  recall@5 0.8182 → 0.7037 y MRR 0.5758 → 0.6574 al pasar de 12 a 28 casos
+  (11 → 27 casos evaluables); el set ampliado es más difícil y cubre temas sin
+  documentación indexada completa.
+
+### Corregido
+
+- `latexkb audit` ignora el archivo `.git` de los worktrees enlazados al
+  comparar el manifiesto de archivos.
+
+### Corregido
+
+- `search --hybrid` y `benchmark` degradan a FTS5 con aviso en índices sin
+  tabla `chunk_embeddings` (schema v1) en lugar de fallar.
+- Las meta `embeddings:<modelo>:chunks` y `build_seconds` guardan el total
+  almacenado y el coste acumulado, no solo la última corrida incremental.
+- `FILE-MANIFEST.md` regenerado: sin la fila `.git` y con los archivos de
+  embeddings.
+
 ## [0.1.0] - 2026-12-10
 
 ### Añadido

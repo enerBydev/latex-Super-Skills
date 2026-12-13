@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from kbstack import config, registry
 
 
@@ -12,6 +14,7 @@ def test_load_config(cfg):
     assert cfg.budgets["skill_tokens"] == 1500
     assert cfg.eval_config["k"] == 5
     assert cfg.sync_config["max_bytes"] == 1048576
+    assert cfg.ocr_config == {}
 
 
 def test_registry_loads_sources(cfg):
@@ -71,3 +74,117 @@ def test_source_state(cfg):
     assert registry.source_state(doc, {"fetched_at": "2020-01-01T00:00:00Z"}) == "stale"
     assert registry.source_state(sources["fixture-book"], None) == "pointer"
     assert registry.source_state(sources["fixture-local"], {"origin": "local"}) == "local"
+
+
+def test_find_root_from_cwd_and_env(project, monkeypatch):
+    monkeypatch.delenv("LATEXKB_ROOT", raising=False)
+    monkeypatch.chdir(project / "references")
+    assert config.find_root() == project
+    monkeypatch.setenv("LATEXKB_ROOT", str(project))
+    assert config.find_root() == project
+
+
+def test_find_root_errors(tmp_path, monkeypatch):
+    monkeypatch.delenv("LATEXKB_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(config.ConfigError):
+        config.find_root()
+    monkeypatch.setenv("LATEXKB_ROOT", str(tmp_path / "sin-kb"))
+    with pytest.raises(config.ConfigError):
+        config.find_root()
+
+
+def test_load_explicit_root_and_default_version(project, monkeypatch):
+    monkeypatch.delenv("LATEXKB_ROOT", raising=False)
+    cfg = config.load(project)
+    assert cfg.root == project
+    (project / "VERSION").unlink()
+    assert config.load(project).version == config.DEFAULT_VERSION
+
+
+def test_ensure_dirs_creates_generated_tree(cfg):
+    config.ensure_dirs(cfg)
+    for path in (
+        cfg.corpus_dir / "raw",
+        cfg.corpus_dir / "text",
+        cfg.index_path.parent,
+        cfg.reports_dir,
+        cfg.inbox_dir,
+        cfg.state_dir,
+    ):
+        assert path.is_dir()
+
+
+def test_parse_iso_tolerates_z_and_invalid():
+    parsed = config.parse_iso("2026-01-02T03:04:05Z")
+    assert parsed is not None and parsed.tzinfo is not None
+    assert config.parse_iso("") is None
+    assert config.parse_iso("no-es-fecha") is None
+
+
+def test_registry_missing_and_malformed(cfg):
+    path = cfg.root / "sources" / "registry.toml"
+    path.unlink()
+    with pytest.raises(registry.RegistryError):
+        registry.load_registry(cfg)
+    path.write_text("[[source]\n", encoding="utf-8")
+    with pytest.raises(registry.RegistryError):
+        registry.load_registry(cfg)
+    path.write_text('source = "no-lista"\n', encoding="utf-8")
+    with pytest.raises(registry.RegistryError):
+        registry.load_registry(cfg)
+    path.write_text('source = ["no-tabla"]\n', encoding="utf-8")
+    with pytest.raises(registry.RegistryError):
+        registry.load_registry(cfg)
+
+
+def test_registry_tags_string_and_scalar(cfg):
+    (cfg.root / "sources" / "registry.toml").write_text(
+        '[[source]]\nid = "a"\ntitle = "A"\nkind = "official-doc"\nurl = "https://x"\n'
+        'license = "C"\ntags = "solo"\n'
+        '[[source]]\nid = "b"\ntitle = "B"\nkind = "official-doc"\nurl = "https://x"\n'
+        'license = "C"\ntags = 3\n',
+        encoding="utf-8",
+    )
+    sources = registry.load_registry(cfg)
+    assert sources[0].tags == ("solo",)
+    assert sources[1].tags == ()
+
+
+def test_registry_detects_empty_url_and_non_tuple_tags():
+    source = registry.Source(
+        id="x", title="X", kind="official-doc", url=" ", license="C", tags=["a"]
+    )
+    errors = registry.validate_sources([source])
+    assert any("url vacía" in error for error in errors)
+    assert any("tags" in error for error in errors)
+    unsupported = registry.Source(
+        id="y", title="Y", kind="official-doc", url="ftp://x", license="C", fetch="http"
+    )
+    assert any("url no soportada" in error for error in registry.validate_sources([unsupported]))
+
+
+def test_lock_missing_and_malformed(cfg):
+    path = cfg.root / "sources" / "sources.lock.json"
+    path.unlink()
+    assert registry.load_lock(cfg)["sources"] == {}
+    path.write_text("no-json", encoding="utf-8")
+    with pytest.raises(registry.RegistryError):
+        registry.load_lock(cfg)
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(registry.RegistryError):
+        registry.load_lock(cfg)
+    path.write_text('{"sources": []}', encoding="utf-8")
+    with pytest.raises(registry.RegistryError):
+        registry.load_lock(cfg)
+
+
+def test_source_state_skipped_manual_and_invalid_date(cfg):
+    sources = {src.id: src for src in registry.load_registry(cfg)}
+    doc = sources["fixture-doc"]
+    assert registry.source_state(doc, {"status": "skipped"}) == "skipped"
+    manual = registry.Source(
+        id="m", title="M", kind="official-doc", url="https://x", license="C", update="manual"
+    )
+    assert registry.source_state(manual, {"fetched_at": config.iso_now()}) == "manual"
+    assert registry.source_state(doc, {"fetched_at": "ayer"}) == "missing"

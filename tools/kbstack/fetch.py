@@ -18,6 +18,21 @@ from . import config, registry
 KNOWN_SUFFIXES = {
     ".pdf", ".html", ".htm", ".md", ".tex", ".txt", ".xml", ".json", ".rst",
 }
+MIME_SUFFIXES = {
+    "text/html": ".html",
+    "application/xhtml+xml": ".html",
+    "application/pdf": ".pdf",
+    "text/plain": ".txt",
+    "text/markdown": ".md",
+    "application/json": ".json",
+    "application/xml": ".xml",
+    "text/xml": ".xml",
+}
+
+# Tope por defecto al indexar documentación local de TeX Live. Se calibró con
+# scripts/benchmark_index.py: 400 cubre TinyTeX completo (115 archivos) en ~1 min
+# y acota una instalación completa. Un --limit explícito (0 = sin tope) manda.
+DEFAULT_LOCAL_LIMIT = 400
 
 
 class FetchError(RuntimeError):
@@ -37,10 +52,22 @@ class FetchResult:
     extra: dict = field(default_factory=dict)
 
 
-def _suffix(url: str) -> str:
+def _suffix(url: str, content_type: str = "") -> str:
+    """Extensión de destino: la de la URL o, si no hay, la del Content-Type."""
     path = urllib.parse.urlparse(url).path if "://" in url else url
     suffix = Path(path).suffix.lower()
-    return suffix if suffix in KNOWN_SUFFIXES else ".bin"
+    if suffix in KNOWN_SUFFIXES:
+        return suffix
+    mime = content_type.split(";", 1)[0].strip().lower()
+    return MIME_SUFFIXES.get(mime, ".bin")
+
+
+def _header(headers: dict, name: str) -> str:
+    """Lee una cabecera HTTP sin depender de mayúsculas (HTTP/2 usa minúsculas)."""
+    for key, value in headers.items():
+        if str(key).lower() == name.lower():
+            return str(value)
+    return ""
 
 
 def _http_get(url: str, headers: dict, timeout: int, max_bytes: int):
@@ -127,6 +154,22 @@ def fetch_source(
             detail="pointer-only: se referencia, no se empaqueta",
             extra={"packaging": "pointer-only"},
         )
+    if src.fetch == "git":
+        detail = (
+            "fetch=git no implementado: latexkb no clona repositorios; "
+            "usa la documentación publicada de la fuente"
+        )
+        return FetchResult(
+            status="unsupported",
+            source_id=src.id,
+            detail=detail,
+            extra={
+                "status": "unsupported",
+                "fetch": "git",
+                "detail": detail,
+                "checked_at": config.iso_now(),
+            },
+        )
 
     timeout = int(cfg.sync_config.get("timeout_seconds", 30))
     max_bytes = int(cfg.sync_config.get("max_bytes", 50 * 1024 * 1024))
@@ -168,7 +211,8 @@ def fetch_source(
             sha256=sha,
         )
 
-    suffix = _suffix(src.url)
+    content_type = _header(headers, "Content-Type") if isinstance(headers, dict) else ""
+    suffix = _suffix(src.url, content_type)
     base = Path(urllib.parse.urlparse(src.url).path).name or "document"
     if not base.lower().endswith(suffix):
         base += suffix
@@ -177,8 +221,8 @@ def fetch_source(
     target = target_dir / base
     target.write_bytes(data)
     relative = target.relative_to(cfg.root).as_posix()
-    etag = headers.get("ETag", "") if isinstance(headers, dict) else ""
-    last_modified = headers.get("Last-Modified", "") if isinstance(headers, dict) else ""
+    etag = _header(headers, "ETag") if isinstance(headers, dict) else ""
+    last_modified = _header(headers, "Last-Modified") if isinstance(headers, dict) else ""
     meta = {
         "url": src.url,
         "etag": etag,

@@ -1,0 +1,21 @@
+# Configuración de análisis estático. La suite se configura en pytest.ini.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+# Errores de pycodestyle/pyflakes, orden de imports, bugbear, pyupgrade,
+# simplificación y comprobaciones de prefijos/comparaciones.
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "PIE", "ISC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["kbstack"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["tools"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true

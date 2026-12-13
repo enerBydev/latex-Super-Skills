@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import math
+import time
 import tomllib
 from pathlib import Path
 
@@ -58,15 +60,28 @@ def load_golden(cfg: config.Config) -> list[dict]:
     return cases
 
 
-def run(cfg: config.Config, conn, k: int | None = None, write_report: bool = True) -> dict:
-    """Ejecuta el golden set contra el índice y resume recall@k / MRR."""
+def run(
+    cfg: config.Config,
+    conn,
+    k: int | None = None,
+    write_report: bool = True,
+    search_fn=None,
+) -> dict:
+    """Ejecuta el golden set contra el índice y resume recall@k / MRR.
+
+    `search_fn` permite medir otra recuperación (p. ej. la híbrida) con las
+    mismas preguntas y el mismo k sin cambiar el camino FTS5 por defecto.
+    """
+    search_fn = search_fn or search.search
     k = int(k or cfg.eval_config.get("k", 5))
     k = max(1, min(k, 50))
     cases = load_golden(cfg)
     indexed = {doc["doc_id"] for doc in store.list_documents(conn)}
     results: list[dict] = []
     for case in cases:
-        hits = search.search(conn, case["question"], limit=k)
+        started = time.perf_counter()
+        hits = search_fn(conn, case["question"], limit=k)
+        latency_ms = round((time.perf_counter() - started) * 1000, 3)
         ranked = search.dedupe_docs(hits)
         expected = [str(doc) for doc in case["expected"]]
         evaluable = any(_matches(doc, expected) for doc in indexed)
@@ -84,27 +99,34 @@ def run(cfg: config.Config, conn, k: int | None = None, write_report: bool = Tru
                 "recall": 1.0 if rank else 0.0,
                 "rank": rank,
                 "mrr": round(1 / rank, 4) if rank else 0.0,
+                "latency_ms": latency_ms,
             }
         )
-    evaluable = [result for result in results if result["evaluable"]]
+    evaluated_cases = [result for result in results if result["evaluable"]]
+    latencies = sorted(result["latency_ms"] for result in results)
+    p95_index = max(0, math.ceil(0.95 * len(latencies)) - 1) if latencies else 0
     summary = {
-        "status": "ok" if evaluable else "not-evaluable",
+        "status": "ok" if evaluated_cases else "not-evaluable",
         "k": k,
         "cases": len(results),
-        "evaluable": len(evaluable),
-        "not_evaluable": len(results) - len(evaluable),
+        "evaluable": len(evaluated_cases),
+        "not_evaluable": len(results) - len(evaluated_cases),
         "recall_at_k": (
-            round(sum(result["recall"] for result in evaluable) / len(evaluable), 4)
-            if evaluable
+            round(sum(result["recall"] for result in evaluated_cases) / len(evaluated_cases), 4)
+            if evaluated_cases
             else 0.0
         ),
         "mrr": (
-            round(sum(result["mrr"] for result in evaluable) / len(evaluable), 4)
-            if evaluable
+            round(sum(result["mrr"] for result in evaluated_cases) / len(evaluated_cases), 4)
+            if evaluated_cases
             else 0.0
         ),
-        "hits": sum(1 for result in evaluable if result["rank"]),
-        "misses": [result["id"] for result in evaluable if not result["rank"]],
+        "hits": sum(1 for result in evaluated_cases if result["rank"]),
+        "misses": [result["id"] for result in evaluated_cases if not result["rank"]],
+        "mean_latency_ms": (
+            round(sum(latencies) / len(latencies), 3) if latencies else 0.0
+        ),
+        "p95_latency_ms": latencies[p95_index] if latencies else 0.0,
     }
     report = {"generated_at": config.iso_now(), "summary": summary, "cases": results}
     if write_report:

@@ -27,9 +27,12 @@ def build_match(query: str, operator: str = "AND") -> str:
     return f" {operator} ".join(quoted)
 
 
-def _run(conn: sqlite3.Connection, match: str, limit: int) -> list[dict]:
-    sql = """
-        SELECT c.doc_id AS doc_id,
+def _run(
+    conn: sqlite3.Connection, match: str, limit: int, with_chunk_id: bool = False
+) -> list[dict]:
+    chunk_column = "c.id AS chunk_id, " if with_chunk_id else ""
+    sql = f"""
+        SELECT {chunk_column}c.doc_id AS doc_id,
                d.title AS title,
                d.kind AS kind,
                d.url AS url,
@@ -51,12 +54,18 @@ def _run(conn: sqlite3.Connection, match: str, limit: int) -> list[dict]:
     return [dict(row) for row in rows]
 
 
-def search(conn: sqlite3.Connection, query: str, limit: int = 10) -> list[dict]:
-    """Busca con AND y degrada a OR si no hay resultados."""
+def search(
+    conn: sqlite3.Connection, query: str, limit: int = 10, with_chunk_id: bool = False
+) -> list[dict]:
+    """Busca con AND y degrada a OR si no hay resultados.
+
+    `with_chunk_id` es optativo para no alterar la forma del resultado FTS5
+    por defecto; la búsqueda híbrida lo usa para fusionar rankings.
+    """
     limit = max(1, min(int(limit), 100))
-    results = _run(conn, build_match(query, "AND"), limit)
+    results = _run(conn, build_match(query, "AND"), limit, with_chunk_id)
     if not results:
-        results = _run(conn, build_match(query, "OR"), limit)
+        results = _run(conn, build_match(query, "OR"), limit, with_chunk_id)
     return results
 
 

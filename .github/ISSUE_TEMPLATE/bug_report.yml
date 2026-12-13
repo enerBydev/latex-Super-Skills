@@ -1,0 +1,47 @@
+name: Bug report
+description: Algo no funciona en la skill, en latexkb o en el pipeline
+title: "bug: "
+labels: [infra]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar. Incluye un ejemplo mínimo y la salida de
+        `python3 tools/kb.py doctor` si es posible.
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasa
+      description: Síntoma observable, sin interpretaciones.
+      placeholder: "latexkb search 'tikz' devuelve 0 resultados aunque el documento está indexado…"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Qué esperabas
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Cómo reproducirlo
+      description: Comandos exactos y, si es LaTeX, un ejemplo mínimo.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Entorno
+      value: |
+        - `python3 tools/kb.py version --json`:
+        - `python3 tools/kb.py doctor`:
+        - SO:
+        - ¿TeX Live instalado?:
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o traza
+      description: Salida relevante; `python3 tools/kb.py trace --last 10`.
+      render: text

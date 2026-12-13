@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import tomllib
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 DEFAULT_VERSION = "0.0.0"
@@ -44,6 +44,10 @@ class Config:
         return self.root / self.paths.get("inbox", "inbox")
 
     @property
+    def notes_dir(self) -> Path:
+        return self.root / self.paths.get("notes", "notes")
+
+    @property
     def state_dir(self) -> Path:
         return self.root / ".kb"
 
@@ -58,6 +62,10 @@ class Config:
     @property
     def sync_config(self) -> dict:
         return self.data.get("sync", {})
+
+    @property
+    def ocr_config(self) -> dict:
+        return self.data.get("ocr", {})
 
 
 def find_root(start: Path | None = None) -> Path:
@@ -110,7 +118,7 @@ def estimate_tokens(text: str) -> int:
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def iso_now() -> str:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import http.server
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -16,6 +15,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     etag = '"fixture-etag"'
 
     def do_GET(self):  # noqa: N802 - API de http.server
+        if self.path == "/missing":
+            self.send_error(404)
+            return
+        if self.path == "/no-length":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(self.body)
+            return
         if self.headers.get("If-None-Match") == self.etag:
             self.send_response(304)
             self.end_headers()
@@ -60,6 +67,15 @@ def test_suffix_and_bin_fallback():
     assert fetch._suffix("https://x/doc.pdf") == ".pdf"
     assert fetch._suffix("https://x/doc") == ".bin"
     assert fetch._suffix("https://x/doc.tar.gz") == ".bin"
+    assert fetch._suffix("https://x/Manual_de_LaTeX", "text/html; charset=utf-8") == ".html"
+    assert fetch._suffix("https://x/doc", "application/pdf") == ".pdf"
+    assert fetch._suffix("https://x/doc", "application/octet-stream") == ".bin"
+
+
+def test_header_lookup_is_case_insensitive():
+    assert fetch._header({"content-type": "text/html"}, "Content-Type") == "text/html"
+    assert fetch._header({"ETag": '"x"'}, "etag") == '"x"'
+    assert fetch._header({}, "ETag") == ""
 
 
 def test_local_files_filters_and_limits(tmp_path):
@@ -68,6 +84,8 @@ def test_local_files_filters_and_limits(tmp_path):
     files = fetch.local_files(tmp_path, "*.txt")
     assert [path.name for path in files] == ["a.txt", "b.txt"]
     assert [path.name for path in fetch.local_files(tmp_path, "*.txt", limit=1)] == ["a.txt"]
+    # limit=0 significa sin tope.
+    assert [path.name for path in fetch.local_files(tmp_path, "*.txt", limit=0)] == ["a.txt", "b.txt"]
 
 
 def test_fetch_http_conditional(cfg, http_server):
@@ -132,3 +150,65 @@ def test_http_error_raises(cfg):
     source = _source(url="http://127.0.0.1:1/nope.txt")
     with pytest.raises(fetch.FetchError):
         fetch.fetch_source(cfg, source, None)
+
+
+def test_fetch_http_errors_and_limits(cfg, http_server):
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"{http_server}/missing"), None)
+    cfg.data["sync"]["max_bytes"] = 10
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"{http_server}/doc.txt"), None)
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"{http_server}/no-length"), None)
+
+
+def test_texmf_doc_root_from_kpsewhich(tmp_path, monkeypatch):
+    monkeypatch.delenv("TEXMFDOCDIR", raising=False)
+    monkeypatch.setattr(fetch.shutil, "which", lambda name: "/usr/bin/kpsewhich")
+
+    class Proc:
+        returncode = 0
+        stdout = str(tmp_path)
+
+    monkeypatch.setattr(fetch.subprocess, "run", lambda *args, **kwargs: Proc())
+    assert fetch.texmf_doc_root() == tmp_path
+
+    class Fail:
+        returncode = 1
+        stdout = ""
+
+    monkeypatch.setattr(fetch.subprocess, "run", lambda *args, **kwargs: Fail())
+    assert fetch.texmf_doc_root() is None
+
+
+def test_fetch_missing_file_url(cfg, tmp_path):
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"file://{tmp_path / 'nope.txt'}"), None)
+
+
+def test_fetch_check_detects_changes_and_suffix(cfg, http_server):
+    source = _source(url=f"{http_server}/doc.txt")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "fetched"
+    check = fetch.fetch_source(cfg, source, {"sha256": "distinto"}, check_only=True)
+    assert check.status == "would-update"
+    assert check.sha256
+
+    raw = fetch.fetch_source(cfg, _source(url=f"{http_server}/raw"), None)
+    assert raw.path.endswith("raw.txt")
+
+
+def test_fetch_sends_if_modified_since(cfg, http_server):
+    source = _source(url=f"{http_server}/doc.txt")
+    entry = {"last_modified": "Wed, 21 Oct 2015 07:28:00 GMT"}
+    result = fetch.fetch_source(cfg, source, entry)
+    assert result.status == "fetched"
+
+def test_git_fetch_is_unsupported(cfg):
+    # fetch=git no descarga la página HTML del repositorio como si fuera contenido.
+    source = _source(fetch="git", url="https://github.com/example/repo")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "unsupported"
+    assert result.extra["status"] == "unsupported"
+    assert "git" in result.detail
+    assert not (cfg.corpus_dir / "raw" / source.id).exists()

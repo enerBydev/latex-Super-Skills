@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import config, fetch, normalize, registry, store
+from . import config, embeddings, fetch, normalize, registry, store
 
 
 @dataclass
@@ -51,7 +51,11 @@ def collect_candidates(
             root = Path(root_value)
             if not root.is_dir():
                 continue
-            limit = entry.get("limit") or local_limit or 400
+            limit = (
+                local_limit
+                if local_limit is not None
+                else entry.get("limit") or fetch.DEFAULT_LOCAL_LIMIT
+            )
             for path in fetch.local_files(root, src.local_glob, limit=limit):
                 relative = path.relative_to(root).as_posix()
                 candidates.append(
@@ -99,8 +103,13 @@ def build_index(
     only: set[str] | None = None,
     force: bool = False,
     local_limit: int | None = None,
+    with_embeddings: bool = False,
 ) -> dict:
-    """Indexa todos los candidatos; devuelve contadores y errores."""
+    """Indexa todos los candidatos; devuelve contadores y errores.
+
+    Los embeddings son opcionales: si no hay backend o están desactivados, el
+    índice FTS5 se construye exactamente igual y solo se añade un aviso.
+    """
     sources = registry.load_registry(cfg)
     lock = registry.load_lock(cfg)
     candidates = collect_candidates(cfg, sources, lock, only=only, local_limit=local_limit)
@@ -112,6 +121,7 @@ def build_index(
         "chunks": 0,
         "skipped": 0,
         "errors": [],
+        "warnings": [],
     }
     try:
         for candidate in candidates:
@@ -122,7 +132,11 @@ def build_index(
                 if existing and existing["sha256"] == sha and not force:
                     counts["skipped"] += 1
                     continue
-                text = normalize.normalize_path(candidate.path, raw)
+                text = normalize.normalize_path(
+                    candidate.path,
+                    raw,
+                    ocr=normalize.OcrOptions.from_mapping(cfg.ocr_config),
+                )
                 if not text.strip():
                     raise normalize.NormalizeError("documento sin texto extraíble")
                 text_path = cfg.corpus_dir / "text" / (_safe_name(candidate.doc_id) + ".txt")
@@ -155,6 +169,11 @@ def build_index(
                 )
         store.set_meta(conn, "built_at", config.iso_now())
         conn.commit()
+        if with_embeddings or embeddings.Settings.from_config(cfg).enabled:
+            try:
+                counts["embeddings"] = embeddings.build(cfg, conn, force=force)
+            except embeddings.EmbeddingError as exc:
+                counts["warnings"].append(str(exc))
     finally:
         conn.close()
     return counts

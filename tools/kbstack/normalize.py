@@ -5,18 +5,52 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import tempfile
+from collections.abc import Mapping
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
-TEXT_SUFFIXES = {
-    ".tex", ".md", ".txt", ".rst", ".json", ".toml", ".yaml", ".yml",
-    ".csv", ".tsv", ".log", ".bib", ".cls", ".sty", ".dtx", ".ins",
-}
 HTML_SUFFIXES = {".html", ".htm", ".xml"}
 
 
 class NormalizeError(RuntimeError):
     """No se pudo extraer texto de la fuente."""
+
+
+@dataclass(frozen=True)
+class OcrOptions:
+    """Ajustes del OCR opcional para PDFs escaneados (sección [ocr] de kb.toml).
+
+    Desactivado por defecto: tesseract y pdftoppm nunca son obligatorios.
+    """
+
+    enabled: bool = False
+    languages: str = "eng"
+    max_pages: int = 20
+    dpi: int = 200
+    timeout_seconds: int = 120
+
+    @classmethod
+    def from_mapping(cls, data: Mapping | None) -> OcrOptions:
+        """Construye las opciones desde la tabla [ocr], con valores acotados."""
+        section = dict(data or {})
+
+        def _int(name: str, default: int, minimum: int, maximum: int) -> int:
+            try:
+                value = int(section.get(name, default))
+            except (TypeError, ValueError):
+                return default
+            return max(minimum, min(value, maximum))
+
+        languages = str(section.get("languages", cls.languages) or "").strip()
+        return cls(
+            enabled=bool(section.get("enabled", False)),
+            languages=languages or cls.languages,
+            max_pages=_int("max_pages", cls.max_pages, 1, 1000),
+            dpi=_int("dpi", cls.dpi, 72, 600),
+            timeout_seconds=_int("timeout_seconds", cls.timeout_seconds, 5, 3600),
+        )
 
 
 _HEADING_TAGS = {f"h{level}": level for level in range(1, 7)}
@@ -72,22 +106,92 @@ def html_to_text(html: str) -> str:
     return clean_text("".join(parser.parts))
 
 
-def pdf_to_text(path: Path) -> str:
+def _has_text(text: str) -> bool:
+    return any(char.isalnum() for char in text)
+
+
+def _run_tool(cmd: list[str], timeout: int, what: str) -> subprocess.CompletedProcess:
+    """Ejecuta una herramienta externa y convierte sus fallos en NormalizeError."""
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except subprocess.TimeoutExpired:
+        raise NormalizeError(f"{what} excedió el tiempo límite ({timeout}s)") from None
+    except OSError as exc:
+        raise NormalizeError(f"no se pudo ejecutar {what}: {exc}") from exc
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()[:200]
+        raise NormalizeError(f"{what} falló ({proc.returncode}): {detail}")
+    return proc
+
+
+def _pdftotext(path: Path) -> str:
     binary = shutil.which("pdftotext")
     if not binary:
         raise NormalizeError("pdftotext no está instalado (paquete poppler)")
-    proc = subprocess.run(
-        [binary, "-layout", str(path), "-"],
-        capture_output=True,
-        text=True,
-        timeout=180,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise NormalizeError(
-            f"pdftotext falló ({proc.returncode}): {proc.stderr.strip()[:200]}"
-        )
+    proc = _run_tool([binary, "-layout", str(path), "-"], timeout=180, what="pdftotext")
     return clean_text(proc.stdout, keep_formfeed=True)
+
+
+def _ocr_pdf(path: Path, ocr: OcrOptions) -> str:
+    """Renderiza las páginas con pdftoppm y les pasa tesseract página a página."""
+    tesseract = shutil.which("tesseract")
+    pdftoppm = shutil.which("pdftoppm")
+    missing = [
+        name
+        for name, binary in (("tesseract", tesseract), ("pdftoppm", pdftoppm))
+        if not binary
+    ]
+    if missing:
+        raise NormalizeError(
+            "OCR activado pero falta: "
+            + ", ".join(missing)
+            + " (instala tesseract y poppler-utils o desactiva [ocr] enabled)"
+        )
+    with tempfile.TemporaryDirectory(prefix="latexkb-ocr-") as tmp:
+        assert pdftoppm and tesseract
+        prefix = Path(tmp) / "page"
+        _run_tool(
+            [
+                pdftoppm, "-r", str(ocr.dpi), "-png",
+                "-f", "1", "-l", str(ocr.max_pages),
+                str(path), str(prefix),
+            ],
+            timeout=ocr.timeout_seconds,
+            what="pdftoppm (renderizado para OCR)",
+        )
+        pages = sorted(
+            Path(tmp).glob("page-*.png"),
+            key=lambda item: int(item.stem.rsplit("-", 1)[-1]),
+        )
+        if not pages:
+            raise NormalizeError("pdftoppm no generó páginas para OCR")
+        texts = []
+        for page in pages:
+            proc = _run_tool(
+                [tesseract, str(page), "stdout", "-l", ocr.languages],
+                timeout=ocr.timeout_seconds,
+                what=f"tesseract ({page.name})",
+            )
+            texts.append((proc.stdout or "").strip())
+    text = clean_text("\n\f\n".join(texts), keep_formfeed=True)
+    if not _has_text(text):
+        raise NormalizeError("OCR no extrajo texto del PDF escaneado")
+    return text
+
+
+def pdf_to_text(path: Path, ocr: OcrOptions | None = None) -> str:
+    """Extrae texto de un PDF; si no hay capa de texto y el OCR está activo, lo aplica."""
+    options = ocr or OcrOptions()
+    text = _pdftotext(path)
+    if _has_text(text):
+        return text
+    if not options.enabled:
+        raise NormalizeError(
+            "PDF sin capa de texto (escaneado); activa [ocr] enabled = true en kb.toml"
+        )
+    return _ocr_pdf(path, options)
 
 
 def _decode(data: bytes) -> str:
@@ -99,17 +203,26 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def normalize_path(path: Path, data: bytes | None = None) -> str:
-    """Extrae texto de un archivo según su extensión."""
+_HTML_SNIFF_RE = re.compile(r"^\s*(?:<!doctype\s+html|<html[\s>])", re.IGNORECASE)
+
+
+def _looks_like_html(raw: bytes) -> bool:
+    """Detecta HTML aunque la URL no traiga extensión conocida."""
+    head = raw[:1024].decode("ascii", errors="ignore")
+    return bool(_HTML_SNIFF_RE.match(head))
+
+
+def normalize_path(
+    path: Path, data: bytes | None = None, ocr: OcrOptions | None = None
+) -> str:
+    """Extrae texto según extensión o contenido (OCR opcional solo para PDF)."""
     suffix = path.suffix.lower()
-    if suffix == ".pdf":
-        return pdf_to_text(path)
     raw = data if data is not None else path.read_bytes()
+    if suffix == ".pdf" or raw.startswith(b"%PDF-"):
+        return pdf_to_text(path, ocr)
     text = _decode(raw)
-    if suffix in HTML_SUFFIXES:
+    if suffix in HTML_SUFFIXES or _looks_like_html(raw):
         return html_to_text(text)
-    if suffix in TEXT_SUFFIXES or not suffix:
-        return clean_text(text)
     return clean_text(text)
 
 

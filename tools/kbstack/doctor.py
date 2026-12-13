@@ -6,10 +6,12 @@ import shutil
 import sqlite3
 import sys
 
-from . import config, registry, store
+from . import config, embeddings, registry, store
 
 TOOLS = {
     "pdftotext": "normalización de PDF",
+    "tesseract": "OCR de PDFs escaneados (opcional)",
+    "pdftoppm": "renderizado de PDF para OCR (opcional)",
     "shellcheck": "lint de scripts shell",
     "git": "control de versiones",
 }
@@ -66,17 +68,23 @@ def run(cfg: config.Config) -> dict:
         add("lockfile", "fail", str(exc))
 
     if cfg.index_path.is_file():
+        conn = None
         try:
             conn = store.connect_readonly(cfg)
-            stats = store.stats(conn)
-            conn.close()
-            add(
-                "index",
-                "ok" if stats["documents"] else "warn",
-                f"{stats['documents']} docs, {stats['chunks']} chunks",
-            )
+            if conn is None:
+                add("index", "warn", "sin índice: ejecuta sync e index")
+            else:
+                stats = store.stats(conn)
+                add(
+                    "index",
+                    "ok" if stats["documents"] else "warn",
+                    f"{stats['documents']} docs, {stats['chunks']} chunks",
+                )
         except Exception as exc:  # noqa: BLE001
             add("index", "fail", str(exc))
+        finally:
+            if conn is not None:
+                conn.close()
     else:
         add("index", "warn", "sin índice: ejecuta sync e index")
 
@@ -101,6 +109,10 @@ def run(cfg: config.Config) -> dict:
         "ok" if engines else "warn",
         ", ".join(engines) if engines else "sin motor: los tests de compilación se omiten",
     )
+
+    if embeddings.Settings.from_config(cfg).enabled:
+        status = embeddings.backend_status(cfg)
+        add("embeddings", "ok" if status["installed"] else "warn", status["detail"])
 
     pending = len(list(cfg.inbox_dir.glob("*.md"))) if cfg.inbox_dir.is_dir() else 0
     add("inbox", "ok" if pending == 0 else "warn", f"{pending} reportes pendientes")

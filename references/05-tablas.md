@@ -8,6 +8,9 @@ license: CC-BY-4.0
 
 # 05 · Tablas
 
+Los paquetes citados aquí tienen ID estable en el [glosario](17-glosario.md#paquetes):
+`tex:pkg:booktabs`, `tex:pkg:tabularray`, `tex:pkg:siunitx`.
+
 ## tabular básico
 
 ```latex
