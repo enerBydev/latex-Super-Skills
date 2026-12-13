@@ -6,6 +6,27 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Añadido
+
+- GitFlow con main, develop y staging; políticas de rama y título como código.
+- CI/CD: matriz Python 3.11/3.12, concurrencia, permisos mínimos, Actions pinneadas
+  por SHA, CodeQL, Release con dry-run, back-merge automático, Dependabot y plantillas.
+- Triage de inbox, métricas de uso por agente, MCP con recursos y prompts.
+- OCR opcional, empaquetado reproducible, embeddings híbridos opcionales.
+- Flujo de notas destiladas, glosario compartido, spokes latex-beamer,
+  latex-thesis y latex-paper, y 3 referencias nuevas.
+- Cobertura medida: 98 % (umbral 95 %); suite de 336 tests.
+- 20 issues del backlog implementadas, verificadas de forma independiente e integradas.
+
+### Corregido
+
+- eval: recall y MRR se calculan solo sobre casos evaluables.
+- audit: el manifiesto se genera desde archivos de git; .git de worktrees excluido.
+- doctor ya no aborta con un índice ilegible.
+- search --hybrid degrada a FTS5 con índices antiguos.
+
 ### Añadido
 
 - Servidor MCP con recursos (`kb://status`, `kb://sources[/{id}]`,
