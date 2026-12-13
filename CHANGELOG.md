@@ -12,6 +12,10 @@ versionado [SemVer](https://semver.org/lang/es/).
   `kb://documents[/{doc_id}]`) y prompts (`kb_answer`, `kb_explain`,
   `kb_troubleshoot`, `kb_compare`, `kb_cite`) además de las herramientas,
   probados con JSON-RPC por stdio y con el SDK oficial de MCP.
+- Métricas de uso por agente sobre las trazas (`LATEXKB_AGENT`): comando
+  `usage` con vistas de resumen, tiempo, documentos recuperados y búsquedas sin
+  resultados. Los eventos nuevos sanean los argumentos sensibles y los antiguos
+  se agrupan como `unknown`/`unmeasured`.
 - GitFlow operativo con ramas `main`, `develop` y `staging`.
 - Política de PRs como código testeable (`kbstack.policy`): topología de ramas y
   títulos Conventional Commits.

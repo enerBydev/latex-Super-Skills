@@ -27,6 +27,7 @@ from . import (
     store,
     trace,
     triage,
+    usage,
 )
 
 
@@ -142,6 +143,107 @@ def _human_eval(data: dict) -> None:
         f"Eval {summary['status']}: recall@{summary['k']}={summary['recall_at_k']} "
         f"MRR={summary['mrr']} ({summary['evaluable']} evaluables de {summary['cases']})"
     )
+
+
+def _ms(value) -> str:
+    return "-" if value is None else f"{value:.1f}"
+
+
+def _human_usage(view: str, data: dict) -> None:
+    source = data["source"]
+    filters = data["filters"]
+    header = [f"{source['events_matched']} eventos"]
+    if filters["since"]:
+        header.append(f"desde {filters['since']}")
+    if filters["agent"]:
+        header.append(f"agente={filters['agent']}")
+    if filters["command"]:
+        header.append(f"comando={filters['command']}")
+    print("Uso:", ", ".join(header))
+    if source["legacy_without_agent"]:
+        print(
+            f"Nota: {source['legacy_without_agent']} eventos antiguos sin etiqueta "
+            "de agente se agrupan como 'unknown'."
+        )
+    if source["undated_excluded"]:
+        print(
+            f"Nota: {source['undated_excluded']} eventos sin fecha válida "
+            "quedaron fuera de --since."
+        )
+    print()
+    if not data["totals"]["events"]:
+        print("Sin eventos.")
+        return
+    if view == "summary":
+        print(
+            f"{'AGENT':<24} {'EVENTS':>6} {'OK':>4} {'ERR':>4} {'FAIL':>4} "
+            f"{'AVG_MS':>9} {'P95_MS':>9} {'SEARCH':>6} {'EMPTY':>5} {'DOCS':>5}  LAST"
+        )
+        for name, bucket in data["agents"].items():
+            duration = bucket["duration_ms"]
+            searches = bucket["searches"]
+            print(
+                f"{name:<24} {bucket['events']:>6} {bucket['ok']:>4} "
+                f"{bucket['error']:>4} {bucket['fail']:>4} "
+                f"{_ms(duration['avg_ms']):>9} {_ms(duration['p95_ms']):>9} "
+                f"{searches['events']:>6} {searches['empty']:>5} "
+                f"{bucket['documents']['retrieved']:>5}  {bucket['last_seen'] or '-'}"
+            )
+        print()
+        print(f"{'COMMAND':<24} {'EVENTS':>6} {'OK':>4} {'ERR':>4} {'AVG_MS':>9}")
+        for name, bucket in data["commands"].items():
+            print(
+                f"{name:<24} {bucket['events']:>6} {bucket['ok']:>4} "
+                f"{bucket['error']:>4} {_ms(bucket['duration_ms']['avg_ms']):>9}"
+            )
+    elif view == "time":
+        print(
+            f"{'AGENT':<24} {'EVENTS':>6} {'TOTAL_MS':>10} {'AVG_MS':>9} "
+            f"{'P50_MS':>9} {'P95_MS':>9} {'MAX_MS':>9}"
+        )
+        for name, bucket in data["agents"].items():
+            duration = bucket["duration_ms"]
+            print(
+                f"{name:<24} {duration['count']:>6} {duration['total_ms']:>10.1f} "
+                f"{_ms(duration['avg_ms']):>9} {_ms(duration['p50_ms']):>9} "
+                f"{_ms(duration['p95_ms']):>9} {_ms(duration['max_ms']):>9}"
+            )
+    elif view == "documents":
+        print(
+            f"{'AGENT':<24} {'RETRIEVED':>10} {'CHUNKS':>8} "
+            f"{'MEASURED':>9} {'UNMEASURED':>11}"
+        )
+        for name, bucket in data["agents"].items():
+            documents = bucket["documents"]
+            print(
+                f"{name:<24} {documents['retrieved']:>10} {documents['chunks']:>8} "
+                f"{documents['events_measured']:>9} {documents['events_unmeasured']:>11}"
+            )
+    elif view == "empty":
+        print(
+            f"{'AGENT':<24} {'SEARCHES':>9} {'EMPTY':>6} {'WITH_RESULTS':>13} "
+            f"{'UNMEASURED':>11} {'FAILED':>7} {'EMPTY_RATE':>11}"
+        )
+        for name, bucket in data["agents"].items():
+            searches = bucket["searches"]
+            rate = "-" if searches["empty_rate"] is None else f"{searches['empty_rate']:.1%}"
+            print(
+                f"{name:<24} {searches['events']:>9} {searches['empty']:>6} "
+                f"{searches['with_results']:>13} {searches['unmeasured']:>11} "
+                f"{searches['failed']:>7} {rate:>11}"
+            )
+    elif view == "days":
+        print(
+            f"{'DAY':<12} {'EVENTS':>6} {'OK':>4} {'ERR':>4} {'FAIL':>4} "
+            f"{'AVG_MS':>9} {'P95_MS':>9}"
+        )
+        for name, bucket in data["days"].items():
+            duration = bucket["duration_ms"]
+            print(
+                f"{name:<12} {bucket['events']:>6} {bucket['ok']:>4} "
+                f"{bucket['error']:>4} {bucket['fail']:>4} "
+                f"{_ms(duration['avg_ms']):>9} {_ms(duration['p95_ms']):>9}"
+            )
 
 
 # --------------------------------------------------------------------------- #
@@ -261,6 +363,13 @@ def cmd_search(cfg, args, _trace) -> int:
         rows = search.search(conn, args.query, limit=args.limit)
     finally:
         conn.close()
+    _trace.extra.update(
+        {
+            "results": len(rows),
+            "empty": not rows,
+            "documents": len({row["doc_id"] for row in rows}),
+        }
+    )
     data = {"query": args.query, "count": len(rows), "results": rows}
     _emit(
         data,
@@ -288,8 +397,10 @@ def cmd_get(cfg, args, _trace) -> int:
     finally:
         conn.close()
     if bundle is None:
+        _trace.extra.update({"documents": 0, "chunks": 0})
         print(f"latexkb: documento no indexado: {args.doc_id}", file=sys.stderr)
         return 1
+    _trace.extra.update({"documents": 1, "chunks": len(bundle["chunks"])})
     _emit(
         bundle,
         args.json,
@@ -315,6 +426,7 @@ def cmd_cite(cfg, args, _trace) -> int:
         data = search.citation(conn, args.doc_id)
     finally:
         conn.close()
+    _trace.extra["documents"] = 1 if data is not None else 0
     if data is None:
         print(f"latexkb: documento no indexado: {args.doc_id}", file=sys.stderr)
         return 1
@@ -394,6 +506,19 @@ def cmd_trace(cfg, args, _trace) -> int:
         ]
         or print("Sin eventos."),
     )
+    return 0
+
+
+def cmd_usage(cfg, args, _trace) -> int:
+    events = trace.read_events(cfg)
+    try:
+        data = usage.aggregate(
+            events, since=args.since, agent=args.agent, command=args.command_filter
+        )
+    except ValueError as exc:
+        print(f"latexkb: {exc}", file=sys.stderr)
+        return 2
+    _emit(data, args.json, lambda d: _human_usage(args.view, d))
     return 0
 
 
@@ -618,6 +743,7 @@ HANDLERS = {
     "status": cmd_status,
     "metrics": cmd_metrics,
     "trace": cmd_trace,
+    "usage": cmd_usage,
     "doctor": cmd_doctor,
     "audit": cmd_audit,
     "eval": cmd_eval,
@@ -666,6 +792,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-write", action="store_true")
     p = sub.add_parser("trace", parents=[common], help="últimos eventos de ejecución")
     p.add_argument("--last", type=int, default=20)
+    p = sub.add_parser("usage", parents=[common], help="métricas de uso por agente desde las trazas")
+    p.add_argument("--since", default=None, help="ventana ISO-8601 o relativa (7d, 24h, 30m, 2w)")
+    p.add_argument("--agent", default=None, help="filtra por etiqueta de agente normalizada")
+    p.add_argument("--command", dest="command_filter", default=None, help="filtra por comando")
+    p.add_argument(
+        "--view",
+        choices=("summary", "time", "documents", "empty", "days"),
+        default="summary",
+        help="vista humana (el JSON siempre incluye todo)",
+    )
     sub.add_parser("doctor", parents=[common], help="diagnóstico de entorno y salud")
     p = sub.add_parser("audit", parents=[common], help="manifiesto, presupuestos, procedencia, licencias, enlaces")
     p.add_argument("--skip-manifest", action="store_true", help="omite el manifiesto de archivos")

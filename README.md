@@ -34,7 +34,7 @@ lint de workflows. Detalle: [`docs/public/branching.md`](https://github.com/ener
 | `skills/latex-graphics` | TikZ, pgfplots, PSTricks, Asymptote, figuras |
 | `skills/latex-debug` | Logs, errores, overfull/underfull, fuentes, biber |
 | `references/` | 14 dominios destilados con procedencia, licencia y fecha |
-| `tools/kb.py` | CLI: validate, sync, index, search, get, cite, status, metrics, trace, doctor, audit, eval, report, pipeline |
+| `tools/kb.py` | CLI: validate, sync, index, search, get, cite, status, metrics, trace, usage, doctor, audit, eval, report, pipeline |
 | `tools/mcp_server.py` | MCP stdio: tools (`kb_search`, `kb_get`, `kb_status`, `kb_cite`), resources (`kb://status`, `kb://sources`, `kb://documents`) y prompts (`kb_answer`, `kb_explain`, `kb_troubleshoot`, `kb_compare`, `kb_cite`) |
 | `adapters/` | Puntos de entrada por agente |
 
@@ -98,9 +98,42 @@ docs/internal         submódulo privado (ADRs, runbooks, métricas, seguridad)
 |---|---|
 | Monitorear | `python3 tools/kb.py status` |
 | Medir | `python3 tools/kb.py metrics` · `python3 tools/kb.py eval` |
-| Trazar | `python3 tools/kb.py trace --last 20` |
+| Trazar | `python3 tools/kb.py trace --last 20` · `python3 tools/kb.py usage` |
 | Observar | `python3 tools/kb.py doctor` · `python3 tools/kb.py audit` |
 | Testear | `pytest` · `pytest -m compile` · `bash scripts/pipeline.sh` |
+
+## Métricas de uso por agente
+
+Cada comando de `latexkb` anexa un evento JSONL a `.kb/events.jsonl` (local,
+ignorado por git). La etiqueta de agente se toma de `LATEXKB_AGENT`:
+
+```bash
+export LATEXKB_AGENT="opencode/refactor-tables"   # rol o agente, no una persona
+python3 tools/kb.py search "tabularray"
+python3 tools/kb.py usage                        # resumen por agente y comando
+python3 tools/kb.py usage --since 7d --view time
+python3 tools/kb.py usage --agent opencode-refactor-tables --view empty --json
+python3 tools/kb.py usage --command search --view documents
+```
+
+Normalización: minúsculas, solo `[a-z0-9._-]`, separadores colapsados a `-`
+y corte a 64 caracteres. Los valores con `@` (emails) se descartan como
+`unknown`; las rutas absolutas se reducen a su último componente. Usa un
+identificador de agente o rol, nunca un nombre personal.
+
+Qué se registra: agente, comando, estado, duración, número de resultados,
+documentos recuperados y chunks. Qué **no** se registra: texto de la consulta,
+contenido de documentos, IDs de documentos, mensajes libres ni argumentos
+sensibles (`query`, `doc_id`, `message`, rutas…).
+
+Datos antiguos: los eventos previos sin `agent` se agrupan como `unknown`; las
+búsquedas previas sin conteo de resultados se reportan como `unmeasured`, no
+como vacías. `trace` sigue mostrando eventos crudos por compatibilidad; usa
+`usage` para la vista agregada y sin contenido. Vistas disponibles:
+`summary` (por defecto), `time`, `documents`, `empty` y `days`.
+
+Privacidad: el log nunca sale del repositorio. Para borrarlo:
+`rm -f .kb/events.jsonl`.
 
 ## Documentación
 
