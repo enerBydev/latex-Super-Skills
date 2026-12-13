@@ -84,6 +84,38 @@ python3 tools/kb.py cite latex2e-usrguide
 make pipeline
 ```
 
+## Embeddings híbridos (opcional)
+
+FTS5 es el motor por defecto y no cambia: los embeddings son una mejora
+opcional que se activa de forma explícita. Sin backend instalado, `latexkb`
+avisa y sigue usando FTS5.
+
+```bash
+# 1. Backend en un entorno aislado (nunca en el Python del sistema)
+python3 -m venv /tmp/embeddings-venv
+/tmp/embeddings-venv/bin/pip install fastembed
+
+# 2. Activar en kb.toml
+# [embeddings]
+# enabled = true
+# backend = "fastembed"
+# model = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
+# 3. Vectorizar e indexar
+PYTHONPATH=tools /tmp/embeddings-venv/bin/python tools/kb.py index --embeddings
+
+# 4. Buscar en modo híbrido (FTS5 + vectores, fusión RRF)
+PYTHONPATH=tools /tmp/embeddings-venv/bin/python tools/kb.py search "tabularray longtable" --hybrid
+
+# 5. Benchmark antes/después sobre el golden set
+PYTHONPATH=tools /tmp/embeddings-venv/bin/python tools/kb.py benchmark --json
+```
+
+El benchmark reporta recall@k, MRR, latencia media/p95 y el coste de indexado
+(chunks vectorizados, segundos y chunks/s). Los vectores se guardan en la tabla
+`chunk_embeddings` del mismo SQLite; `latexkb audit` y `validate` no dependen
+de ellos.
+
 ## Instalación en agentes
 
 ```bash

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -45,6 +45,17 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
     doc_id UNINDEXED,
     chunk_id UNINDEXED
 );
+
+CREATE TABLE IF NOT EXISTS chunk_embeddings (
+    chunk_id   INTEGER NOT NULL REFERENCES chunks(id) ON DELETE CASCADE,
+    model      TEXT NOT NULL,
+    dim        INTEGER NOT NULL,
+    vector     BLOB NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (chunk_id, model)
+);
+
+CREATE INDEX IF NOT EXISTS chunk_embeddings_model ON chunk_embeddings(model);
 """
 
 DOC_DEFAULTS = {
@@ -87,7 +98,8 @@ def connect_readonly(cfg: config.Config) -> sqlite3.Connection | None:
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.execute(
-        "INSERT OR IGNORE INTO meta(key, value) VALUES('schema_version', ?)",
+        "INSERT INTO meta(key, value) VALUES('schema_version', ?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         (SCHEMA_VERSION,),
     )
     conn.commit()
@@ -183,5 +195,8 @@ def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
 
 
 def reset(conn: sqlite3.Connection) -> None:
-    conn.executescript("DELETE FROM chunks_fts; DELETE FROM chunks; DELETE FROM documents;")
+    conn.executescript(
+        "DELETE FROM chunk_embeddings; DELETE FROM chunks_fts; "
+        "DELETE FROM chunks; DELETE FROM documents;"
+    )
     conn.commit()

@@ -30,3 +30,12 @@ languages = "eng+spa"
 max_pages = 20
 dpi = 200
 timeout_seconds = 120
+
+# Embeddings híbridos opcionales junto a FTS5. Desactivados por defecto:
+# sin backend instalado, todos los comandos siguen funcionando igual.
+[embeddings]
+enabled = false
+backend = "fastembed"
+model = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+batch_size = 32
+search = "fts"

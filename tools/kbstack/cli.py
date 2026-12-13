@@ -17,6 +17,7 @@ from . import (
     audit,
     config,
     doctor,
+    embeddings,
     evals,
     fetch,
     frontmatter,
@@ -132,6 +133,8 @@ def _human_triage(plan: dict, written: dict | None = None) -> None:
         print(f"    {entry['reason']}")
     if written:
         print(f"Artefactos: {written['json']}, {written['markdown']}")
+
+
 def _human_note(data: dict) -> None:
     print(f"Nota: {data['note']} -> references/{data['target'] or '?'}")
     for finding in data["findings"]:
@@ -146,6 +149,47 @@ def _human_note(data: dict) -> None:
     elif data.get("dry_run") and data["ok"]:
         print("Dry-run: no se escribió nada")
     print("Revisión:", "OK" if data["ok"] else "FALLÓ")
+
+
+def _human_search(data: dict) -> None:
+    if not data["results"]:
+        print("Sin resultados.")
+        return
+    for row in data["results"]:
+        if data["mode"] == "hybrid":
+            rank = f"rrf={row['score']:.4f} vec={row.get('vector_score', 0.0):.3f}"
+        else:
+            rank = f"{row['score']:.3f}"
+        print(
+            f"[{rank}] {row['doc_id']} · {row['section'] or '(sin sección)'}"
+            f" (p.{row['page']})\n    {row['snippet']}"
+        )
+
+
+def _human_benchmark(data: dict) -> None:
+    def line(name: str, summary: dict) -> None:
+        print(
+            f"{name:<7} recall@{summary['k']}={summary['recall_at_k']} "
+            f"MRR={summary['mrr']} media={summary['mean_latency_ms']}ms "
+            f"p95={summary['p95_latency_ms']}ms "
+            f"({summary['evaluable']} evaluables/{summary['cases']})"
+        )
+
+    line("FTS5", data["fts"])
+    if data.get("hybrid"):
+        line("Híbrido", data["hybrid"])
+        delta = data["delta"]
+        print(
+            f"Delta: recall {delta['recall_at_k']:+.4f} · MRR {delta['mrr']:+.4f} · "
+            f"latencia media {delta['mean_latency_ms']:+.3f}ms"
+        )
+        cost = data.get("cost") or {}
+        print(
+            f"Coste: {cost.get('chunks', 0)} chunks en {cost.get('build_seconds', 0)}s "
+            f"({cost.get('chunks_per_second', 0)} chunks/s)"
+        )
+    if data.get("warning"):
+        print(f"Aviso: {data['warning']}")
 
 
 def _human_eval(data: dict) -> None:
@@ -355,6 +399,7 @@ def cmd_index(cfg, args, _trace) -> int:
         only=set(args.source) if args.source else None,
         force=args.force,
         local_limit=args.limit,
+        with_embeddings=args.embeddings,
     )
     _emit(
         counts,
@@ -365,6 +410,15 @@ def cmd_index(cfg, args, _trace) -> int:
                 f"{d['skipped']} sin cambios de {d['candidates']} candidatos."
             ),
             [print(f"  ERROR {item['doc_id']}: {item['error']}") for item in d["errors"]],
+            [print(f"  AVISO {warning}") for warning in d.get("warnings", [])],
+            (
+                print(
+                    f"  Embeddings: {d['embeddings']['embedded']} chunks "
+                    f"({d['embeddings']['dim']}d, {d['embeddings']['seconds']}s)."
+                )
+                if d.get("embeddings")
+                else None
+            ),
         ),
     )
     return 1 if counts["errors"] else 0
@@ -374,8 +428,32 @@ def cmd_search(cfg, args, _trace) -> int:
     conn = _require_index(cfg)
     if conn is None:
         return 1
+    hybrid = bool(args.hybrid or embeddings.Settings.from_config(cfg).search == "hybrid")
+    warning = ""
     try:
-        rows = search.search(conn, args.query, limit=args.limit)
+        if hybrid:
+            try:
+                backend = embeddings.load_backend(cfg)
+            except embeddings.EmbeddingError as exc:
+                warning = f"{exc}; se usa FTS5"
+                hybrid = False
+            if hybrid:
+                key = embeddings.model_key(backend)
+                indexed = conn.execute(
+                    "SELECT COUNT(*) FROM chunk_embeddings WHERE model = ?", (key,)
+                ).fetchone()[0]
+                if not indexed:
+                    warning = (
+                        f"no hay embeddings indexados para {key}; se usa FTS5 "
+                        "(ejecuta 'latexkb index --embeddings')"
+                    )
+                    hybrid = False
+            if hybrid:
+                rows = embeddings.hybrid_search(conn, args.query, backend, limit=args.limit)
+            else:
+                rows = search.search(conn, args.query, limit=args.limit)
+        else:
+            rows = search.search(conn, args.query, limit=args.limit)
     finally:
         conn.close()
     _trace.extra.update(
@@ -385,21 +463,18 @@ def cmd_search(cfg, args, _trace) -> int:
             "documents": len({row["doc_id"] for row in rows}),
         }
     )
-    data = {"query": args.query, "count": len(rows), "results": rows}
-    _emit(
-        data,
-        args.json,
-        lambda d: [
-            print(
-                f"[{row['score']:.3f}] {row['doc_id']} · {row['section'] or '(sin sección)'}"
-                f" (p.{row['page']})\n    {row['snippet']}"
-            )
-            for row in d["results"]
-        ]
-        or print("Sin resultados."),
-    )
+    if warning:
+        print(f"latexkb: aviso: {warning}", file=sys.stderr)
+    data = {
+        "query": args.query,
+        "mode": "hybrid" if hybrid else "fts",
+        "count": len(rows),
+        "results": rows,
+    }
+    if warning:
+        data["warning"] = warning
+    _emit(data, args.json, _human_search)
     return 0
-
 
 def cmd_get(cfg, args, _trace) -> int:
     conn = _require_index(cfg)
@@ -564,6 +639,18 @@ def cmd_eval(cfg, args, _trace) -> int:
             return 1
         if summary["recall_at_k"] < float(cfg.eval_config.get("min_recall", 0.7)):
             return 1
+    return 0
+
+
+def cmd_benchmark(cfg, args, _trace) -> int:
+    conn = _require_index(cfg)
+    if conn is None:
+        return 1
+    try:
+        data = embeddings.benchmark(cfg, conn, k=args.k)
+    finally:
+        conn.close()
+    _emit(data, args.json, _human_benchmark)
     return 0
 
 
@@ -790,6 +877,7 @@ HANDLERS = {
     "triage": cmd_triage,
     "notes": cmd_notes,
     "pipeline": cmd_pipeline,
+    "benchmark": cmd_benchmark,
     "version": cmd_version,
 }
 
@@ -816,9 +904,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source", action="append", help="indexa solo estos IDs")
     p.add_argument("--force", action="store_true", help="reindexa aunque no cambie el hash")
     p.add_argument("--limit", type=int, default=None, help="máximo de archivos locales")
+    p.add_argument(
+        "--embeddings",
+        action="store_true",
+        help="vectoriza también los chunks (opcional; requiere backend)",
+    )
     p = sub.add_parser("search", parents=[common], help="busca en el índice")
     p.add_argument("query")
     p.add_argument("--limit", type=int, default=8)
+    p.add_argument(
+        "--hybrid",
+        action="store_true",
+        help="fusiona FTS5 con embeddings; degrada a FTS5 si no hay backend",
+    )
     p = sub.add_parser("get", parents=[common], help="recupera un documento o sección")
     p.add_argument("doc_id")
     p.add_argument("--section", default=None)
@@ -886,6 +984,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("pipeline", parents=[common], help="validate + audit + doctor + metrics + eval")
     p.add_argument("--k", type=int, default=None)
     p.add_argument("--skip-manifest", action="store_true")
+    p = sub.add_parser("benchmark", parents=[common], help="compara FTS5 vs híbrido (recall, MRR, latencia)")
+    p.add_argument("--k", type=int, default=None)
     sub.add_parser("version", parents=[common], help="versión de latexkb y del proyecto")
     return parser
 

@@ -6,7 +6,7 @@ import shutil
 import sqlite3
 import sys
 
-from . import config, registry, store
+from . import config, embeddings, registry, store
 
 TOOLS = {
     "pdftotext": "normalización de PDF",
@@ -103,6 +103,10 @@ def run(cfg: config.Config) -> dict:
         "ok" if engines else "warn",
         ", ".join(engines) if engines else "sin motor: los tests de compilación se omiten",
     )
+
+    if embeddings.Settings.from_config(cfg).enabled:
+        status = embeddings.backend_status(cfg)
+        add("embeddings", "ok" if status["installed"] else "warn", status["detail"])
 
     pending = len(list(cfg.inbox_dir.glob("*.md"))) if cfg.inbox_dir.is_dir() else 0
     add("inbox", "ok" if pending == 0 else "warn", f"{pending} reportes pendientes")

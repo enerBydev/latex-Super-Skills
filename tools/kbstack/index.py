@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import config, fetch, normalize, registry, store
+from . import config, embeddings, fetch, normalize, registry, store
 
 
 @dataclass
@@ -99,8 +99,13 @@ def build_index(
     only: set[str] | None = None,
     force: bool = False,
     local_limit: int | None = None,
+    with_embeddings: bool = False,
 ) -> dict:
-    """Indexa todos los candidatos; devuelve contadores y errores."""
+    """Indexa todos los candidatos; devuelve contadores y errores.
+
+    Los embeddings son opcionales: si no hay backend o están desactivados, el
+    índice FTS5 se construye exactamente igual y solo se añade un aviso.
+    """
     sources = registry.load_registry(cfg)
     lock = registry.load_lock(cfg)
     candidates = collect_candidates(cfg, sources, lock, only=only, local_limit=local_limit)
@@ -112,6 +117,7 @@ def build_index(
         "chunks": 0,
         "skipped": 0,
         "errors": [],
+        "warnings": [],
     }
     try:
         for candidate in candidates:
@@ -159,6 +165,11 @@ def build_index(
                 )
         store.set_meta(conn, "built_at", config.iso_now())
         conn.commit()
+        if with_embeddings or embeddings.Settings.from_config(cfg).enabled:
+            try:
+                counts["embeddings"] = embeddings.build(cfg, conn, force=force)
+            except embeddings.EmbeddingError as exc:
+                counts["warnings"].append(str(exc))
     finally:
         conn.close()
     return counts

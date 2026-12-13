@@ -32,6 +32,10 @@ versionado [SemVer](https://semver.org/lang/es/).
 - Flujo de notas destiladas `notes/` → revisión → `references/` con
   `latexkb notes list|review|promote`: valida frontmatter, fuentes, presupuesto,
   contenido y compila cada snippet LaTeX con un motor local antes de publicar.
+- Embeddings híbridos opcionales junto a FTS5 (`kbstack.embeddings`):
+  backends `fastembed`/`sentence-transformers` con carga perezosa, fusión RRF,
+  `index --embeddings`, `search --hybrid`, comando `benchmark` y degradación
+  con aviso claro cuando no hay backend.
 
 ### Cambiado
 
