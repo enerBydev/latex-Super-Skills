@@ -113,12 +113,12 @@ def run(
         "not_evaluable": len(results) - len(evaluated_cases),
         "recall_at_k": (
             round(sum(result["recall"] for result in evaluated_cases) / len(evaluated_cases), 4)
-            if evaluable
+            if evaluated_cases
             else 0.0
         ),
         "mrr": (
             round(sum(result["mrr"] for result in evaluated_cases) / len(evaluated_cases), 4)
-            if evaluable
+            if evaluated_cases
             else 0.0
         ),
         "hits": sum(1 for result in evaluated_cases if result["rank"]),

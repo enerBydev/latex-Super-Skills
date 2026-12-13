@@ -173,3 +173,17 @@ def test_golden_structural_errors(cfg):
     path.write_text('[[case]]\nid = "x"\nquestion = "a"\nexpected = "no-lista"\n', encoding="utf-8")
     with pytest.raises(evals.EvalError):
         evals.load_golden(cfg)
+
+def test_summary_ignores_unevaluable_trailing_cases(cfg, conn):
+    """Una lista que termine en un caso no evaluable no debe anular recall/MRR."""
+    path = cfg.root / "evals" / "golden.toml"
+    path.write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "no-corpus"\nquestion = "zzz"\nexpected = ["no-existe"]\n',
+        encoding="utf-8",
+    )
+    report = evals.run(cfg, conn)
+    summary = report["summary"]
+    assert summary["evaluable"] == 1
+    assert summary["recall_at_k"] == 1.0
+    assert summary["mrr"] == 1.0
