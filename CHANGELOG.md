@@ -29,6 +29,9 @@ versionado [SemVer](https://semver.org/lang/es/).
 - Documentación pública de branching, desarrollo y releases.
 - Triage de inbox (`latexkb triage`): clasifica reportes, los enlaza con issues
   existentes y cierra solo lo procesado explícitamente, con ledger trazable.
+- Flujo de notas destiladas `notes/` → revisión → `references/` con
+  `latexkb notes list|review|promote`: valida frontmatter, fuentes, presupuesto,
+  contenido y compila cada snippet LaTeX con un motor local antes de publicar.
 
 ### Cambiado
 

@@ -44,6 +44,10 @@ class Config:
         return self.root / self.paths.get("inbox", "inbox")
 
     @property
+    def notes_dir(self) -> Path:
+        return self.root / self.paths.get("notes", "notes")
+
+    @property
     def state_dir(self) -> Path:
         return self.root / ".kb"
 

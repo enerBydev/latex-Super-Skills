@@ -6,6 +6,7 @@ corpus = "corpus"
 index = "index/kb.sqlite"
 reports = "reports"
 inbox = "inbox"
+notes = "notes"
 
 [budgets]
 skill_tokens = 1500

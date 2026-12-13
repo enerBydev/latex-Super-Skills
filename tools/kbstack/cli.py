@@ -22,6 +22,7 @@ from . import (
     frontmatter,
     index,
     metrics,
+    notes,
     registry,
     search,
     store,
@@ -131,6 +132,20 @@ def _human_triage(plan: dict, written: dict | None = None) -> None:
         print(f"    {entry['reason']}")
     if written:
         print(f"Artefactos: {written['json']}, {written['markdown']}")
+def _human_note(data: dict) -> None:
+    print(f"Nota: {data['note']} -> references/{data['target'] or '?'}")
+    for finding in data["findings"]:
+        print(f"[{finding['severity'].upper():<5}] {finding['check']}: {finding['message']}")
+    for snippet in data["snippets"]:
+        print(
+            f"[{'OK' if snippet['ok'] else 'FAIL':<4}] snippet línea {snippet['line']} "
+            f"({snippet['engine']})"
+        )
+    if data.get("written"):
+        print(f"Promovida a {data['written']}")
+    elif data.get("dry_run") and data["ok"]:
+        print("Dry-run: no se escribió nada")
+    print("Revisión:", "OK" if data["ok"] else "FALLÓ")
 
 
 def _human_eval(data: dict) -> None:
@@ -647,6 +662,30 @@ def cmd_triage(cfg, args, _trace) -> int:
     if args.strict and plan["pending"]:
         return 1
     return 0
+def cmd_notes(cfg, args, _trace) -> int:
+    if args.notes_command == "list":
+        data = notes.list_notes(cfg)
+        _emit(
+            data,
+            args.json,
+            lambda d: [
+                print(
+                    f"{row['note']:<40} {row['status'] or '(sin estado)':<12} "
+                    f"{'promoted' if row['promoted'] else row['target']}"
+                )
+                for row in d["rows"]
+            ]
+            or print("Sin notas."),
+        )
+        return 0
+    if args.notes_command == "review":
+        data = notes.review(cfg, args.path, engine=args.engine)
+        _emit(data, args.json, _human_note)
+        return 0 if data["ok"] else 1
+    data = notes.promote(cfg, args.path, dry_run=args.dry_run, engine=args.engine)
+    _emit(data, args.json, _human_note)
+    return 0 if data["ok"] and (data["promoted"] or data["dry_run"]) else 1
+
 
 
 def cmd_pipeline(cfg, args, _trace) -> int:
@@ -749,6 +788,7 @@ HANDLERS = {
     "eval": cmd_eval,
     "report": cmd_report,
     "triage": cmd_triage,
+    "notes": cmd_notes,
     "pipeline": cmd_pipeline,
     "version": cmd_version,
 }
@@ -805,6 +845,18 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("doctor", parents=[common], help="diagnóstico de entorno y salud")
     p = sub.add_parser("audit", parents=[common], help="manifiesto, presupuestos, procedencia, licencias, enlaces")
     p.add_argument("--skip-manifest", action="store_true", help="omite el manifiesto de archivos")
+    p = sub.add_parser("notes", help="revisa y promueve notas a references/")
+    notes_sub = p.add_subparsers(dest="notes_command", required=True)
+    notes_sub.add_parser("list", parents=[common], help="lista notas, estado y destino")
+    for name, help_text in (
+        ("review", "valida una nota sin escribir"),
+        ("promote", "promueve una nota si pasa la revisión"),
+    ):
+        note_parser = notes_sub.add_parser(name, parents=[common], help=help_text)
+        note_parser.add_argument("path", help="ruta de la nota (notes/*.md)")
+        note_parser.add_argument("--engine", default=None, help="motor TeX (nombre o ruta)")
+        if name == "promote":
+            note_parser.add_argument("--dry-run", action="store_true", help="revisa sin escribir")
     p = sub.add_parser("eval", parents=[common], help="evalúa recall@k / MRR del golden set")
     p.add_argument("--k", type=int, default=None)
     p.add_argument("--strict", action="store_true", help="falla si no es evaluable o baja el recall mínimo")
