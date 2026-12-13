@@ -101,6 +101,207 @@ def test_mcp_full_flow(project):
     assert responses[9]["error"]["code"] == -32601
 
 
+def _resource_payload(response: dict) -> dict:
+    return json.loads(response["result"]["contents"][0]["text"])
+
+
+def _index_project(project: Path) -> None:
+    env = {**os.environ, "LATEXKB_ROOT": str(project)}
+    subprocess.run(
+        [sys.executable, str(REPO_ROOT / "tools" / "kb.py"), "index"],
+        cwd=project,
+        env=env,
+        check=True,
+        capture_output=True,
+        timeout=180,
+    )
+
+
+def test_mcp_resources_and_prompts(project):
+    _index_project(project)
+    responses = _run_mcp(
+        project,
+        [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18", "capabilities": {}},
+            },
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "resources/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "resources/templates/list"},
+            {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "kb://status"}},
+            {"jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": {"uri": "kb://sources"}},
+            {
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "resources/read",
+                "params": {"uri": "kb://sources/fixture-doc"},
+            },
+            {"jsonrpc": "2.0", "id": 7, "method": "resources/read", "params": {"uri": "kb://documents"}},
+            {
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "resources/read",
+                "params": {"uri": "kb://documents/fixture-doc"},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "resources/read",
+                "params": {"uri": "kb://documents/texlive-local%2Fguide.txt"},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "resources/read",
+                "params": {"uri": "kb://desconocido"},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "resources/read",
+                "params": {"uri": "kb://sources/no-existe"},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "resources/read",
+                "params": {"uri": "kb://documents/no-existe"},
+            },
+            {"jsonrpc": "2.0", "id": 13, "method": "prompts/list"},
+            {
+                "jsonrpc": "2.0",
+                "id": 14,
+                "method": "prompts/get",
+                "params": {
+                    "name": "kb_answer",
+                    "arguments": {"question": "¿Cómo alineo una tabla?"},
+                },
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 15,
+                "method": "prompts/get",
+                "params": {
+                    "name": "kb_troubleshoot",
+                    "arguments": {"error": "Undefined control sequence", "log": "\\foo"},
+                },
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 16,
+                "method": "prompts/get",
+                "params": {"name": "kb_explain", "arguments": {"topic": "tabularray"}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 17,
+                "method": "prompts/get",
+                "params": {"name": "kb_answer", "arguments": {}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 18,
+                "method": "prompts/get",
+                "params": {"name": "kb_inexistente", "arguments": {}},
+            },
+        ],
+    )
+    capabilities = responses[1]["result"]["capabilities"]
+    assert {"tools", "resources", "prompts"} <= set(capabilities)
+    assert capabilities["resources"]["listChanged"] is False
+    assert {item["uri"] for item in responses[2]["result"]["resources"]} == {
+        "kb://status",
+        "kb://sources",
+        "kb://documents",
+    }
+    assert {item["uriTemplate"] for item in responses[3]["result"]["resourceTemplates"]} == {
+        "kb://sources/{source_id}",
+        "kb://documents/{doc_id}",
+    }
+    status = _resource_payload(responses[4])
+    assert status["index"]["available"] is True
+    assert status["index"]["documents"] == 2
+    assert status["registry"]["sources"] == 3
+    assert status["registry"]["states"] == {"fresh": 1, "local": 1, "pointer": 1}
+    sources = _resource_payload(responses[5])
+    assert sources["count"] == 3
+    assert [item["id"] for item in sources["sources"]] == [
+        "fixture-book",
+        "fixture-doc",
+        "fixture-local",
+    ]
+    source = _resource_payload(responses[6])
+    assert source["source"]["id"] == "fixture-doc"
+    assert source["source"]["state"] == "fresh"
+    assert source["lock"]["path"] == "corpus/raw/fixture-doc/manual.txt"
+    documents = _resource_payload(responses[7])
+    assert [item["doc_id"] for item in documents["documents"]] == [
+        "fixture-doc",
+        "texlive-local/guide.txt",
+    ]
+    document = _resource_payload(responses[8])
+    assert document["document"]["doc_id"] == "fixture-doc"
+    assert document["chunks"]
+    assert document["truncated"] is False
+    local_document = _resource_payload(responses[9])
+    assert local_document["document"]["doc_id"] == "texlive-local/guide.txt"
+    assert responses[10]["error"]["code"] == -32002
+    assert responses[11]["error"]["code"] == -32002
+    assert responses[12]["error"]["code"] == -32002
+    prompts = responses[13]["result"]["prompts"]
+    assert {item["name"] for item in prompts} == {
+        "kb_answer",
+        "kb_explain",
+        "kb_troubleshoot",
+        "kb_compare",
+        "kb_cite",
+    }
+    answer = responses[14]["result"]["messages"][0]["content"]["text"]
+    assert "¿Cómo alineo una tabla?" in answer
+    assert "no inventes" in answer
+    troubleshoot = responses[15]["result"]["messages"][0]["content"]["text"]
+    assert "Undefined control sequence" in troubleshoot
+    assert "\\foo" in troubleshoot
+    explain = responses[16]["result"]["messages"][0]["content"]["text"]
+    assert "Nivel: intermedio" in explain
+    assert responses[17]["error"]["code"] == -32602
+    assert responses[18]["error"]["code"] == -32602
+
+
+def test_mcp_resources_without_index(project):
+    responses = _run_mcp(
+        project,
+        [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18", "capabilities": {}},
+            },
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": {"uri": "kb://documents"}},
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "resources/read",
+                "params": {"uri": "kb://documents/fixture-doc"},
+            },
+            {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "kb://status"}},
+            {"jsonrpc": "2.0", "id": 5, "method": "prompts/list"},
+        ],
+    )
+    assert responses[2]["error"]["code"] == -32000
+    assert "índice no disponible" in responses[2]["error"]["message"]
+    assert responses[3]["error"]["code"] == -32000
+    status = _resource_payload(responses[4])
+    assert status["index"]["available"] is False
+    assert "documents" not in status["index"]
+    assert responses[5]["result"]["prompts"]
+
+
 def test_mcp_invalid_json(project):
     env = {**os.environ, "LATEXKB_ROOT": str(project)}
     proc = subprocess.run(

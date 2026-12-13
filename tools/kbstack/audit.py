@@ -13,7 +13,7 @@ EXCLUDED_DIRS = {
     ".git", "corpus", "index", "reports", ".kb", "__pycache__", ".pytest_cache",
     ".venv", "venv", "dist", "node_modules",
 }
-EXCLUDED_RELATIVE = {"docs/public", "docs/internal"}
+EXCLUDED_RELATIVE = {"docs/public", "docs/internal", ".git"}
 EXCLUDED_SUFFIXES = {".pyc"}
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 FENCE_RE = re.compile(r"```.*?```", re.DOTALL)

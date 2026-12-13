@@ -8,6 +8,10 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Añadido
 
+- Servidor MCP con recursos (`kb://status`, `kb://sources[/{id}]`,
+  `kb://documents[/{doc_id}]`) y prompts (`kb_answer`, `kb_explain`,
+  `kb_troubleshoot`, `kb_compare`, `kb_cite`) además de las herramientas,
+  probados con JSON-RPC por stdio y con el SDK oficial de MCP.
 - GitFlow operativo con ramas `main`, `develop` y `staging`.
 - Política de PRs como código testeable (`kbstack.policy`): topología de ramas y
   títulos Conventional Commits.
@@ -33,6 +37,11 @@ versionado [SemVer](https://semver.org/lang/es/).
   recall@5 0.8182 → 0.7037 y MRR 0.5758 → 0.6574 al pasar de 12 a 28 casos
   (11 → 27 casos evaluables); el set ampliado es más difícil y cubre temas sin
   documentación indexada completa.
+
+### Corregido
+
+- `latexkb audit` ignora el archivo `.git` de los worktrees enlazados al
+  comparar el manifiesto de archivos.
 
 ## [0.1.0] - 2026-12-10
 

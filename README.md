@@ -35,7 +35,7 @@ lint de workflows. Detalle: [`docs/public/branching.md`](https://github.com/ener
 | `skills/latex-debug` | Logs, errores, overfull/underfull, fuentes, biber |
 | `references/` | 14 dominios destilados con procedencia, licencia y fecha |
 | `tools/kb.py` | CLI: validate, sync, index, search, get, cite, status, metrics, trace, doctor, audit, eval, report, pipeline |
-| `tools/mcp_server.py` | MCP stdio: `kb_search`, `kb_get`, `kb_status`, `kb_cite` |
+| `tools/mcp_server.py` | MCP stdio: tools (`kb_search`, `kb_get`, `kb_status`, `kb_cite`), resources (`kb://status`, `kb://sources`, `kb://documents`) y prompts (`kb_answer`, `kb_explain`, `kb_troubleshoot`, `kb_compare`, `kb_cite`) |
 | `adapters/` | Puntos de entrada por agente |
 
 ## Requisitos
