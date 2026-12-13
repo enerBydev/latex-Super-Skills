@@ -234,3 +234,12 @@ def test_parse_manifest_missing_file(tmp_path):
 def test_repo_files_excludes_vcs_metadata_file(cfg):
     (cfg.root / ".git").write_text("gitdir: elsewhere", encoding="utf-8")
     assert ".git" not in audit.repo_files(cfg.root)
+
+def test_repo_files_excludes_generated_artifacts(cfg):
+    """Artefactos locales (.coverage, coverage.xml) no son archivos versionables."""
+    (cfg.root / ".coverage").write_text("", encoding="utf-8")
+    (cfg.root / "coverage.xml").write_text("", encoding="utf-8")
+    files = audit.repo_files(cfg.root)
+    assert ".coverage" not in files
+    assert "coverage.xml" not in files
+    assert "kb.toml" in files

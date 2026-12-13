@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import tomllib
 from collections import Counter
 from pathlib import Path
@@ -15,30 +16,47 @@ EXCLUDED_DIRS = {
 }
 EXCLUDED_RELATIVE = {"docs/public", "docs/internal", ".git"}
 EXCLUDED_SUFFIXES = {".pyc"}
+EXCLUDED_FILES = {".coverage", "coverage.xml", ".DS_Store"}
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
 
 
+def _git_files(root: Path) -> set[str] | None:
+    """Archivos de git (tracked + untracked no ignorados); None sin repo."""
+    if not (root / ".git").exists():
+        return None
+    proc = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    return {item for item in proc.stdout.split("\0") if item}
+
 def repo_files(root: Path) -> set[str]:
-    """Archivos versionables del repo, excluyendo generados y submódulos."""
+    """Archivos versionables del repo: git ls-files si hay repo, si no rglob."""
+    tracked = _git_files(root)
+    if tracked is not None:
+        candidates = tracked
+    else:
+        candidates = {
+            path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()
+        }
     files: set[str] = set()
-    for path in root.rglob("*"):
-        if not path.is_file():
+    for as_posix in candidates:
+        parts = Path(as_posix).parts
+        if not parts or parts[0] in EXCLUDED_DIRS:
             continue
-        rel = path.relative_to(root)
-        parts = rel.parts
-        # En un worktree de git, `.git` es un archivo en la raíz (puntero al
-        # gitdir), no un directorio: también se excluye.
-        if rel.name == ".git" or any(part in EXCLUDED_DIRS for part in parts[:-1]):
+        if any(part in EXCLUDED_DIRS for part in parts[:-1]):
             continue
-        as_posix = rel.as_posix()
+        if parts[-1] in EXCLUDED_FILES or Path(as_posix).suffix in EXCLUDED_SUFFIXES:
+            continue
         if any(as_posix == item or as_posix.startswith(item + "/") for item in EXCLUDED_RELATIVE):
             continue
-        if path.suffix in EXCLUDED_SUFFIXES:
-            continue
-        if parts and parts[0] == ".git":
-            continue
-        if parts and parts[0] == "inbox" and rel.name != ".gitkeep":
+        if parts[0] == "inbox" and as_posix != "inbox/.gitkeep":
             continue
         files.add(as_posix)
     return files
