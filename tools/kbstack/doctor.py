@@ -10,6 +10,8 @@ from . import config, registry, store
 
 TOOLS = {
     "pdftotext": "normalización de PDF",
+    "tesseract": "OCR de PDFs escaneados (opcional)",
+    "pdftoppm": "renderizado de PDF para OCR (opcional)",
     "shellcheck": "lint de scripts shell",
     "git": "control de versiones",
 }

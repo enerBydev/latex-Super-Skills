@@ -122,7 +122,11 @@ def build_index(
                 if existing and existing["sha256"] == sha and not force:
                     counts["skipped"] += 1
                     continue
-                text = normalize.normalize_path(candidate.path, raw)
+                text = normalize.normalize_path(
+                    candidate.path,
+                    raw,
+                    ocr=normalize.OcrOptions.from_mapping(cfg.ocr_config),
+                )
                 if not text.strip():
                     raise normalize.NormalizeError("documento sin texto extraíble")
                 text_path = cfg.corpus_dir / "text" / (_safe_name(candidate.doc_id) + ".txt")

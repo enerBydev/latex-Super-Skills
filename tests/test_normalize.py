@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from kbstack import normalize
@@ -104,3 +108,133 @@ def test_split_long_without_spaces():
 
 def test_chunk_text_blank_returns_nothing():
     assert normalize.chunk_text("   \n\n  ") == []
+def test_ocr_options_from_mapping_clamps_and_defaults():
+    options = normalize.OcrOptions.from_mapping(
+        {"enabled": True, "languages": "spa", "max_pages": 0, "dpi": 9999, "timeout_seconds": 1}
+    )
+    assert options.enabled is True
+    assert options.languages == "spa"
+    assert options.max_pages == 1
+    assert options.dpi == 600
+    assert options.timeout_seconds == 5
+
+
+def test_ocr_options_from_mapping_ignores_invalid_values():
+    options = normalize.OcrOptions.from_mapping(
+        {"max_pages": "muchas", "dpi": None, "languages": "  "}
+    )
+    assert options == normalize.OcrOptions()
+    assert normalize.OcrOptions.from_mapping(None) == normalize.OcrOptions()
+
+
+def test_pdf_to_text_prefers_text_layer(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize, "_pdftotext", lambda path: "texto real\n")
+    monkeypatch.setattr(
+        normalize, "_ocr_pdf", lambda path, ocr: pytest.fail("no debe aplicarse OCR")
+    )
+    assert normalize.pdf_to_text(pdf, normalize.OcrOptions(enabled=True)) == "texto real\n"
+
+
+def test_pdf_to_text_scanned_without_ocr_raises(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize, "_pdftotext", lambda path: "\f\n")
+    with pytest.raises(normalize.NormalizeError, match="escaneado"):
+        normalize.pdf_to_text(pdf)
+
+
+def test_pdf_to_text_falls_back_to_ocr(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize, "_pdftotext", lambda path: "\f\n")
+    monkeypatch.setattr(normalize, "_ocr_pdf", lambda path, ocr: "texto OCR\n")
+    options = normalize.OcrOptions(enabled=True)
+    assert normalize.pdf_to_text(pdf, options) == "texto OCR\n"
+
+
+def test_ocr_pdf_reports_missing_tools(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize.shutil, "which", lambda name: None)
+    with pytest.raises(normalize.NormalizeError, match="tesseract"):
+        normalize._ocr_pdf(pdf, normalize.OcrOptions(enabled=True))
+
+
+def test_ocr_pdf_timeout_raises(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize.shutil, "which", lambda name: f"/usr/bin/{name}")
+
+    def fake_run(cmd, **kwargs):
+        raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout", 1))
+
+    monkeypatch.setattr(normalize.subprocess, "run", fake_run)
+    with pytest.raises(normalize.NormalizeError, match="tiempo límite"):
+        normalize._ocr_pdf(pdf, normalize.OcrOptions(enabled=True, timeout_seconds=5))
+
+
+def test_ocr_pdf_limits_pages_and_sorts_numerically(tmp_path, monkeypatch):
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(normalize.shutil, "which", lambda name: f"/usr/bin/{name}")
+    calls = []
+
+    def fake_run(cmd, **kwargs):  # noqa: ARG001 - misma firma que subprocess.run
+        calls.append(cmd)
+        if Path(cmd[0]).name == "pdftoppm":
+            outdir = Path(cmd[-1]).parent
+            for number in (10, 2, 1):
+                (outdir / f"page-{number}.png").write_bytes(b"png")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return subprocess.CompletedProcess(cmd, 0, f"texto {Path(cmd[1]).name}", "")
+
+    monkeypatch.setattr(normalize.subprocess, "run", fake_run)
+    text = normalize._ocr_pdf(pdf, normalize.OcrOptions(enabled=True, max_pages=3))
+    render = calls[0]
+    assert render[render.index("-l") + 1] == "3"
+    assert text.index("page-1.png") < text.index("page-2.png") < text.index("page-10.png")
+
+
+def _scanned_pdf(path: Path) -> Path:
+    """PDF solo-imagen (sin capa de texto), generado localmente con Pillow."""
+    Image = pytest.importorskip("PIL.Image")
+    ImageDraw = pytest.importorskip("PIL.ImageDraw")
+    ImageFont = pytest.importorskip("PIL.ImageFont")
+    font_path = next(
+        (
+            candidate
+            for candidate in (
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            )
+            if Path(candidate).is_file()
+        ),
+        None,
+    )
+    if font_path is None:
+        pytest.skip("sin fuente TTF para generar el PDF escaneado")
+    image = Image.new("RGB", (1240, 400), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(font_path, 56)
+    draw.text((60, 80), "Scanned OCR test", fill="black", font=font)
+    draw.text((60, 200), "LaTeX tables and math", fill="black", font=font)
+    image.save(path, "PDF", resolution=150)
+    return path
+
+
+@pytest.mark.skipif(
+    not (shutil.which("tesseract") and shutil.which("pdftoppm")),
+    reason="requiere tesseract y pdftoppm",
+)
+def test_ocr_real_scanned_pdf(tmp_path):
+    pdf = _scanned_pdf(tmp_path / "scanned.pdf")
+    assert not normalize._has_text(normalize._pdftotext(pdf))
+    options = normalize.OcrOptions(
+        enabled=True, languages="eng", max_pages=2, dpi=200, timeout_seconds=120
+    )
+    text = normalize.normalize_path(pdf, pdf.read_bytes(), ocr=options)
+    words = " ".join(text.lower().split())
+    assert "scanned" in words
+    assert "latex" in words

@@ -59,6 +59,10 @@ class Config:
     def sync_config(self) -> dict:
         return self.data.get("sync", {})
 
+    @property
+    def ocr_config(self) -> dict:
+        return self.data.get("ocr", {})
+
 
 def find_root(start: Path | None = None) -> Path:
     """Localiza la raíz del proyecto (kb.toml) respetando LATEXKB_ROOT."""

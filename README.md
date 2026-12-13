@@ -44,6 +44,25 @@ lint de workflows. Detalle: [`docs/public/branching.md`](https://github.com/ener
 - git.
 - Opcional: TeX Live/MiKTeX para indexar documentación local y compilar snippets.
 - Opcional: `pdftotext` (poppler) para normalizar PDFs.
+- Opcional: `tesseract` + `pdftoppm` (poppler) para OCR de PDFs escaneados.
+
+### OCR de PDFs escaneados (opcional)
+
+Si un PDF no tiene capa de texto, la indexación puede aplicar OCR con
+`tesseract`. Está desactivado por defecto y solo se intenta cuando
+`pdftotext` no devuelve texto; se configura en `kb.toml`:
+
+```toml
+[ocr]
+enabled = true
+languages = "eng+spa"   # idiomas instalados de tesseract (tesseract --list-langs)
+max_pages = 20         # páginas máximas por documento
+dpi = 200              # resolución de renderizado con pdftoppm
+timeout_seconds = 120  # límite para el render y para cada página
+```
+
+Si falta `tesseract` o `pdftoppm`, o se excede el tiempo límite, el documento
+se reporta como error de indexación sin tumbar el resto del índice.
 
 ## Quickstart
 

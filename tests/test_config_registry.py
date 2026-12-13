@@ -14,6 +14,7 @@ def test_load_config(cfg):
     assert cfg.budgets["skill_tokens"] == 1500
     assert cfg.eval_config["k"] == 5
     assert cfg.sync_config["max_bytes"] == 1048576
+    assert cfg.ocr_config == {}
 
 
 def test_registry_loads_sources(cfg):
