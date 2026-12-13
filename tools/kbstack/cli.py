@@ -9,7 +9,7 @@ import os
 import re
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import (
@@ -31,7 +31,6 @@ from . import (
     triage,
     usage,
 )
-
 
 # --------------------------------------------------------------------------- #
 # Helpers
@@ -655,7 +654,7 @@ def cmd_benchmark(cfg, args, _trace) -> int:
 
 
 def cmd_report(cfg, args, _trace) -> int:
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     slug = re.sub(r"[^a-z0-9]+", "-", args.message.lower())[:40].strip("-") or "reporte"
     cfg.inbox_dir.mkdir(parents=True, exist_ok=True)
     path = cfg.inbox_dir / f"{stamp}-{args.kind}-{slug}.md"

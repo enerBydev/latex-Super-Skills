@@ -16,7 +16,7 @@ from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from kbstack import config, metrics, registry, search, store  # noqa: E402
+from kbstack import config, registry, search, store  # noqa: E402
 
 SUPPORTED_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
@@ -191,7 +191,7 @@ def _call_tool(name: str, arguments: dict) -> dict:
     if name == "kb_status":
         sources = registry.load_registry(cfg)
         lock = registry.load_lock(cfg)
-        states = {}
+        states: dict[str, int] = {}
         for src in sources:
             state = registry.source_state(src, lock["sources"].get(src.id))
             states[state] = states.get(state, 0) + 1
@@ -518,6 +518,7 @@ def main() -> int:
         line = line.strip()
         if not line:
             continue
+        response: dict | None
         try:
             message = json.loads(line)
         except json.JSONDecodeError as exc:

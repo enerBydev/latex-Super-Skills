@@ -10,6 +10,10 @@ def test_repo_files_ignores_worktree_git_file(tmp_path):
     (tmp_path / ".gitmodules").write_text("[submodule]\n", encoding="utf-8")
     (tmp_path / "VERSION").write_text("0.1.0\n", encoding="utf-8")
     assert audit.repo_files(tmp_path) == {".gitmodules", "VERSION"}
+def test_repo_files_ignores_git_file(tmp_path):
+    (tmp_path / ".git").write_text("gitdir: /tmp/worktree\n", encoding="utf-8")
+    (tmp_path / "keep.txt").write_text("x", encoding="utf-8")
+    assert audit.repo_files(tmp_path) == {"keep.txt"}
 
 
 def _findings(result: dict, check: str) -> list[dict]:

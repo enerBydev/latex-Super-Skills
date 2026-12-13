@@ -30,21 +30,16 @@ def validate_branch_policy(base: str, head: str) -> list[str]:
         return ["BASE_REF y HEAD_REF son obligatorios"]
     errors: list[str] = []
     if base == "main":
-        allowed = (
-            bool(RELEASE_BRANCH.match(head))
-            or head.startswith("hotfix/")
-            or head.startswith("release-please--")
-            or head.startswith("dependabot/")
+        allowed = bool(RELEASE_BRANCH.match(head)) or head.startswith(
+            ("hotfix/", "release-please--", "dependabot/")
         )
         if not allowed:
             errors.append(
                 "main solo acepta release/X.Y.Z, hotfix/*, Release Please o Dependabot"
             )
     elif base == "develop":
-        allowed = (
-            bool(WORK_BRANCH.match(head))
-            or head.startswith("dependabot/")
-            or head.startswith("sync/main-to-develop-")
+        allowed = bool(WORK_BRANCH.match(head)) or head.startswith(
+            ("dependabot/", "sync/main-to-develop-")
         )
         if not allowed:
             errors.append(
@@ -84,8 +79,10 @@ def validate_conventional_title(title: str) -> list[str]:
     match = CONVENTIONAL.match(title)
     if not match:
         return errors + [
-            "formato esperado: <tipo>[(scope)][!]: <descripción> "
-            "(p. ej. 'fix(tables): correct S column alignment')"
+            (
+                "formato esperado: <tipo>[(scope)][!]: <descripción> "
+                "(p. ej. 'fix(tables): correct S column alignment')"
+            )
         ]
     if match.group("type") not in TYPES:
         errors.append(

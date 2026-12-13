@@ -23,9 +23,8 @@ def test_trace_records_event(cfg):
 
 
 def test_trace_records_error(cfg):
-    with pytest.raises(RuntimeError):
-        with trace.run(cfg, "boom", {}):
-            raise RuntimeError("fallo de prueba")
+    with pytest.raises(RuntimeError), trace.run(cfg, "boom", {}):
+        raise RuntimeError("fallo de prueba")
     event = trace.read_events(cfg)[-1]
     assert event["status"] == "error"
     assert "RuntimeError" in event["error"]

@@ -41,4 +41,14 @@ if command -v shellcheck >/dev/null 2>&1; then
   shellcheck scripts/*.sh
 fi
 
+if command -v ruff >/dev/null 2>&1; then
+  echo "== ruff"
+  ruff check tools tests scripts
+fi
+
+if command -v mypy >/dev/null 2>&1; then
+  echo "== mypy"
+  mypy
+fi
+
 echo "== pipeline OK"
