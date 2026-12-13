@@ -17,6 +17,8 @@ versionado [SemVer](https://semver.org/lang/es/).
 - Dependabot para GitHub Actions apuntando a `develop`.
 - Plantilla de PR y formularios de issue (bug, CI/CD, feature).
 - Documentación pública de branching, desarrollo y releases.
+- Triage de inbox (`latexkb triage`): clasifica reportes, los enlaza con issues
+  existentes y cierra solo lo procesado explícitamente, con ledger trazable.
 
 ### Cambiado
 

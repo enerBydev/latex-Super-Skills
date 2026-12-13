@@ -10,6 +10,7 @@ import re
 import sys
 from collections import Counter
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import (
     __version__,
@@ -25,6 +26,7 @@ from . import (
     search,
     store,
     trace,
+    triage,
 )
 
 
@@ -107,6 +109,27 @@ def _human_audit(data: dict) -> None:
         f"Auditoría: {data['errors']} errores, {data['warnings']} avisos · "
         f"{'OK' if data['ok'] else 'FALLÓ'}"
     )
+
+
+def _human_triage_list(data: dict) -> None:
+    if not data["pending"]:
+        print("Inbox vacío.")
+        return
+    for item in data["pending"]:
+        print(f"{item['report']:<48} {item['kind']:<8} {item['summary']}")
+
+
+def _human_triage(plan: dict, written: dict | None = None) -> None:
+    print(
+        f"Pendientes: {plan['pending']} · issues en snapshot: {plan['issues']['snapshot']}"
+    )
+    for entry in plan["reports"]:
+        cited = ", ".join(f"#{item['number']}" for item in entry["explicit_issues"]) or "—"
+        cands = ", ".join(f"#{item['number']}({item['score']})" for item in entry["candidates"]) or "—"
+        print(f"- {entry['report']}: {entry['recommended']} (citadas {cited}; candidatas {cands})")
+        print(f"    {entry['reason']}")
+    if written:
+        print(f"Artefactos: {written['json']}, {written['markdown']}")
 
 
 def _human_eval(data: dict) -> None:
@@ -423,6 +446,84 @@ def cmd_report(cfg, args, _trace) -> int:
     return 0
 
 
+def _load_issues(cfg, args, *, required: bool = False):
+    if args.issues:
+        issues = triage.load_issues(Path(args.issues))
+        triage.write_issues_snapshot(cfg, issues)
+        return issues
+    if args.github:
+        issues = triage.github_issues(cfg)
+        triage.write_issues_snapshot(cfg, issues)
+        return issues
+    cached = triage.cached_issues(cfg)
+    if cached is not None:
+        return cached
+    if required:
+        raise triage.TriageError(
+            "no hay snapshot de issues; pasa --issues FILE o --github"
+        )
+    return []
+
+
+def cmd_triage(cfg, args, _trace) -> int:
+    action = args.action or "report"
+    if action == "list":
+        reports = triage.pending(cfg)
+        data = {
+            "count": len(reports),
+            "pending": [
+                {
+                    "report": report.name,
+                    "kind": report.kind,
+                    "created": report.created,
+                    "summary": report.summary,
+                }
+                for report in reports
+            ],
+        }
+        _emit(data, args.json, _human_triage_list)
+        return 0
+    if action == "resolve":
+        if not args.report:
+            print("latexkb: falta el reporte a resolver", file=sys.stderr)
+            return 2
+        if not args.disposition:
+            print(
+                "latexkb: falta --as issue|source|reference|discard",
+                file=sys.stderr,
+            )
+            return 2
+        issues = _load_issues(cfg, args, required=args.disposition == "issue")
+        entry = triage.resolve(
+            cfg,
+            args.report,
+            args.disposition,
+            issue=args.issue,
+            source=args.source,
+            reference=args.reference,
+            note=args.note,
+            issues=issues,
+        )
+        _emit(
+            entry,
+            args.json,
+            lambda item: print(
+                f"Procesado {item['report']} → {item['disposition']} {item['target']}".rstrip()
+            ),
+        )
+        return 0
+    issues = _load_issues(cfg, args)
+    plan = triage.build_plan(cfg, issues)
+    written = None if args.no_write else triage.write_plan(cfg, plan)
+    data = {"plan": plan}
+    if written:
+        data["written"] = written
+    _emit(data, args.json, lambda item: _human_triage(item["plan"], item.get("written")))
+    if args.strict and plan["pending"]:
+        return 1
+    return 0
+
+
 def cmd_pipeline(cfg, args, _trace) -> int:
     steps: list[dict] = []
 
@@ -521,6 +622,7 @@ HANDLERS = {
     "audit": cmd_audit,
     "eval": cmd_eval,
     "report": cmd_report,
+    "triage": cmd_triage,
     "pipeline": cmd_pipeline,
     "version": cmd_version,
 }
@@ -573,6 +675,26 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("report", parents=[common], help="registra un hueco o problema en inbox/")
     p.add_argument("message")
     p.add_argument("--kind", choices=("gap", "error", "source", "idea"), default="gap")
+    p = sub.add_parser(
+        "triage", parents=[common], help="triage de inbox: clasifica, enlaza y cierra reportes"
+    )
+    p.add_argument(
+        "action", nargs="?", default="report", choices=("report", "list", "resolve"),
+        help="acción (por defecto: report)",
+    )
+    p.add_argument("report", nargs="?", help="reporte a resolver (acción resolve)")
+    p.add_argument(
+        "--as", dest="disposition", choices=("issue", "source", "reference", "discard"),
+        help="destino del reporte resuelto",
+    )
+    p.add_argument("--issue", type=int, help="número de issue existente")
+    p.add_argument("--source", help="ID de fuente del registry")
+    p.add_argument("--reference", help="ruta de referencia existente")
+    p.add_argument("--note", default="", help="nota de trazabilidad")
+    p.add_argument("--issues", default=None, help="snapshot JSON de issues (gh issue list --json ...)")
+    p.add_argument("--github", action="store_true", help="consulta las issues con gh")
+    p.add_argument("--strict", action="store_true", help="falla si quedan reportes pendientes")
+    p.add_argument("--no-write", action="store_true", help="no escribe artefactos en reports/triage")
     p = sub.add_parser("pipeline", parents=[common], help="validate + audit + doctor + metrics + eval")
     p.add_argument("--k", type=int, default=None)
     p.add_argument("--skip-manifest", action="store_true")
@@ -603,6 +725,7 @@ def main(argv: list[str] | None = None) -> int:
             evals.EvalError,
             fetch.FetchError,
             store.StoreError,
+            triage.TriageError,
         ) as exc:
             print(f"latexkb: {exc}", file=sys.stderr)
             run_trace.record(status="error", error=str(exc))

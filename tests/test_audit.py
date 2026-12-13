@@ -18,8 +18,10 @@ def test_audit_clean(cfg):
 
 def test_repo_files_ignores_git_file(cfg):
     """En worktrees y submódulos .git es un archivo, no un directorio."""
-    (cfg.root / ".git").write_text("gitdir: /tmp/worktree\n", encoding="utf-8")
+    (cfg.root / ".git").write_text("gitdir: /tmp/worktree
+", encoding="utf-8")
     assert ".git" not in audit.repo_files(cfg.root)
+
 
 
 def test_manifest_missing_entry(cfg):
