@@ -443,15 +443,22 @@ def cmd_search(cfg, args, _trace) -> int:
                 hybrid = False
             if hybrid:
                 key = embeddings.model_key(backend)
-                indexed = conn.execute(
-                    "SELECT COUNT(*) FROM chunk_embeddings WHERE model = ?", (key,)
-                ).fetchone()[0]
-                if not indexed:
+                if not embeddings.has_embedding_table(conn):
                     warning = (
-                        f"no hay embeddings indexados para {key}; se usa FTS5 "
-                        "(ejecuta 'latexkb index --embeddings')"
+                        "el índice no tiene tabla de embeddings (schema v1); se usa FTS5 "
+                        "(reindexa con 'latexkb index')"
                     )
                     hybrid = False
+                else:
+                    indexed = conn.execute(
+                        "SELECT COUNT(*) FROM chunk_embeddings WHERE model = ?", (key,)
+                    ).fetchone()[0]
+                    if not indexed:
+                        warning = (
+                            f"no hay embeddings indexados para {key}; se usa FTS5 "
+                            "(ejecuta 'latexkb index --embeddings')"
+                        )
+                        hybrid = False
             if hybrid:
                 rows = embeddings.hybrid_search(conn, args.query, backend, limit=args.limit)
             else:

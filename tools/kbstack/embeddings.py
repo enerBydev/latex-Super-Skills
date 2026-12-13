@@ -164,6 +164,14 @@ def unpack_vector(blob: bytes, dim: int) -> tuple[float, ...]:
     return struct.unpack(f"<{dim}f", blob)
 
 
+def has_embedding_table(conn) -> bool:
+    """True si el índice incluye la tabla de vectores (schema v2 o posterior)."""
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chunk_embeddings'"
+    ).fetchone()
+    return row is not None
+
+
 def _dot(left, right) -> float:
     return float(sum(map(operator.mul, left, right)))
 
@@ -187,6 +195,12 @@ def build(
     )}
     if dims and dims != {backend.dim}:
         force = True
+    try:
+        previous_seconds = float(
+            store.get_meta(conn, f"embeddings:{key}:build_seconds") or 0.0
+        )
+    except ValueError:
+        previous_seconds = 0.0
     if force:
         conn.execute("DELETE FROM chunk_embeddings WHERE model = ?", (key,))
         conn.commit()
@@ -225,12 +239,17 @@ def build(
         if progress:
             progress(embedded, total)
     elapsed = time.perf_counter() - started
+    stored = conn.execute(
+        "SELECT COUNT(*) FROM chunk_embeddings WHERE model = ?", (key,)
+    ).fetchone()[0]
     if embedded:
         store.set_meta(conn, f"embeddings:{key}:dim", str(backend.dim))
         store.set_meta(conn, f"embeddings:{key}:built_at", config.iso_now())
-        store.set_meta(conn, f"embeddings:{key}:chunks", str(embedded))
-        store.set_meta(conn, f"embeddings:{key}:build_seconds", f"{elapsed:.3f}")
-        conn.commit()
+        store.set_meta(
+            conn, f"embeddings:{key}:build_seconds", f"{previous_seconds + elapsed:.3f}"
+        )
+    store.set_meta(conn, f"embeddings:{key}:chunks", str(stored))
+    conn.commit()
     return {
         "backend": backend.name,
         "model": backend.model,
@@ -273,6 +292,8 @@ def hybrid_search(
     limit = max(1, min(int(limit), 100))
     pool = max(int(pool or 0), limit * 5, 25)
     fts_rows = search.search(conn, query, limit=pool, with_chunk_id=True)
+    if not has_embedding_table(conn):
+        return fts_rows[:limit]
     key = model_key(backend)
     stored = conn.execute(
         "SELECT chunk_id, dim, vector FROM chunk_embeddings WHERE model = ?", (key,)
@@ -367,6 +388,12 @@ def benchmark(cfg: config.Config, conn, k: int = 5, backend: Backend | None = No
         data["warning"] = str(exc)
         return data
     key = model_key(backend)
+    if not has_embedding_table(conn):
+        data["warning"] = (
+            "el índice no tiene tabla de embeddings (schema v1); reindexa con "
+            "'latexkb index' y ejecuta 'latexkb index --embeddings'"
+        )
+        return data
     indexed = conn.execute(
         "SELECT COUNT(*) FROM chunk_embeddings WHERE model = ?", (key,)
     ).fetchone()[0]

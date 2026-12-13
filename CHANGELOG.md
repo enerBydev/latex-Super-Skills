@@ -56,6 +56,15 @@ versionado [SemVer](https://semver.org/lang/es/).
 - `latexkb audit` ignora el archivo `.git` de los worktrees enlazados al
   comparar el manifiesto de archivos.
 
+### Corregido
+
+- `search --hybrid` y `benchmark` degradan a FTS5 con aviso en índices sin
+  tabla `chunk_embeddings` (schema v1) en lugar de fallar.
+- Las meta `embeddings:<modelo>:chunks` y `build_seconds` guardan el total
+  almacenado y el coste acumulado, no solo la última corrida incremental.
+- `FILE-MANIFEST.md` regenerado: sin la fila `.git` y con los archivos de
+  embeddings.
+
 ## [0.1.0] - 2026-12-10
 
 ### Añadido

@@ -29,6 +29,16 @@ class ToyBackend:
         return vectors
 
 
+class FakeClock:
+    """Reloj determinista para comprobar el coste acumulado de los builds."""
+
+    def __init__(self, values: list[float]) -> None:
+        self._values = iter(values)
+
+    def perf_counter(self) -> float:
+        return next(self._values)
+
+
 def _set_embeddings(project, body: str) -> None:
     path = project / "kb.toml"
     path.write_text(
@@ -81,6 +91,75 @@ def test_build_is_incremental(cfg, indexed):
         assert forced["embedded"] == indexed["chunks"]
     finally:
         conn.close()
+
+
+def _downgrade_to_schema_v1(cfg) -> None:
+    """Simula un índice anterior a los embeddings (sin chunk_embeddings)."""
+    conn = store.connect(cfg)
+    try:
+        conn.execute("DROP TABLE chunk_embeddings")
+        conn.execute("UPDATE meta SET value = '1' WHERE key = 'schema_version'")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_build_meta_tracks_total_and_accumulates(cfg, indexed, monkeypatch):
+    key = embeddings.model_key(ToyBackend())
+    monkeypatch.setattr(
+        embeddings, "time", FakeClock([10.0, 10.5, 11.0, 11.25, 12.0, 12.5])
+    )
+    conn = store.connect(cfg)
+    try:
+        embeddings.build(cfg, conn, backend=ToyBackend())
+        assert store.get_meta(conn, f"embeddings:{key}:chunks") == str(indexed["chunks"])
+        assert float(store.get_meta(conn, f"embeddings:{key}:build_seconds")) == pytest.approx(0.5)
+
+        # Un vector borrado equivale a un chunk nuevo pendiente de vectorizar.
+        conn.execute(
+            "DELETE FROM chunk_embeddings WHERE chunk_id = "
+            "(SELECT MIN(chunk_id) FROM chunk_embeddings)"
+        )
+        conn.commit()
+        second = embeddings.build(cfg, conn, backend=ToyBackend())
+        assert second["embedded"] == 1
+        assert store.get_meta(conn, f"embeddings:{key}:chunks") == str(indexed["chunks"])
+        assert float(store.get_meta(conn, f"embeddings:{key}:build_seconds")) == pytest.approx(0.75)
+
+        forced = embeddings.build(cfg, conn, backend=ToyBackend(), force=True)
+        assert forced["embedded"] == indexed["chunks"]
+        assert store.get_meta(conn, f"embeddings:{key}:chunks") == str(indexed["chunks"])
+        assert float(store.get_meta(conn, f"embeddings:{key}:build_seconds")) == pytest.approx(1.25)
+    finally:
+        conn.close()
+
+
+def test_schema_v1_degrades_to_fts(cfg, indexed):
+    _downgrade_to_schema_v1(cfg)
+    conn = store.connect_readonly(cfg)
+    try:
+        assert not embeddings.has_embedding_table(conn)
+        results = embeddings.hybrid_search(conn, "tabularray", ToyBackend(), limit=5)
+        assert results
+        assert results[0]["doc_id"] == "fixture-doc"
+        assert "vector_score" not in results[0]
+        data = embeddings.benchmark(cfg, conn, k=5, backend=ToyBackend())
+    finally:
+        conn.close()
+    assert data["hybrid"] is None
+    assert "schema v1" in data["warning"]
+    assert data["fts"]["status"] == "ok"
+
+
+def test_cli_search_hybrid_degrades_on_schema_v1(project, cfg, indexed, monkeypatch, capsys):
+    _downgrade_to_schema_v1(cfg)
+    monkeypatch.setattr(embeddings, "load_backend", lambda *args, **kwargs: ToyBackend())
+    assert cli.main(["search", "tabularray", "--hybrid", "--json"]) == 0
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["mode"] == "fts"
+    assert data["results"]
+    assert "schema v1" in captured.err
 
 
 def test_hybrid_search_finds_semantic_match(cfg, indexed):

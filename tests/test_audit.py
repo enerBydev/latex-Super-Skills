@@ -106,11 +106,11 @@ def test_graph_unknown_dependency(cfg):
     assert any("no-existe" in item["message"] for item in _findings(result, "graph"))
 
 
-def test_repo_files_excludes_git_pointer(cfg):
-    (cfg.root / ".git").write_text("gitdir: /tmp/otro\n", encoding="utf-8")
-    files = audit.repo_files(cfg.root)
-    assert ".git" not in files
-    assert "kb.toml" in files
+def test_repo_files_ignores_git_file(tmp_path):
+    # En worktrees y submódulos .git es un archivo: no es un archivo versionable.
+    (tmp_path / ".git").write_text("gitdir: /tmp/otro\n", encoding="utf-8")
+    (tmp_path / "kb.toml").write_text("", encoding="utf-8")
+    assert audit.repo_files(tmp_path) == {"kb.toml"}
 
 
 def test_skip_manifest(cfg):
