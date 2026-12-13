@@ -162,10 +162,24 @@ Para prosa entre líneas de un `align`, usa `\intertext`.
 ```latex
 \usepackage{fontspec}
 \usepackage{unicode-math}
-\setmainfont{Latin Modern Roman}
-\setmathfont{Latin Modern Math}
+\setmainfont{lmroman10-regular.otf}[
+  BoldFont=lmroman10-bold.otf,
+  ItalicFont=lmroman10-italic.otf,
+  BoldItalicFont=lmroman10-bolditalic.otf,
+]
+\setmathfont{latinmodern-math.otf}
 ```
 
+- `\setmainfont`/`\setmathfont` aceptan un nombre de familia o un archivo.
+  Los nombres de familia (p. ej. `Latin Modern Roman`) dependen de que
+  fontconfig los registre; los nombres de archivo `.otf` se resuelven vía
+  kpathsea y funcionan en una instalación TeX Live estándar. Si usas
+  nombres de familia y falla `The font ... cannot be found`, cambia al
+  archivo o registra la fuente con fontconfig.
+- Si pasas un archivo a `\setmainfont`, declara las demás formas
+  (`BoldFont`, `ItalicFont`, `BoldItalicFont`): si faltan, `\textbf` y
+  `\textit` avisan `Font shape ... undefined` y el PDF sale sin negrita ni
+  cursiva.
 - Reemplaza `amssymb`; no cargues ambos.
 - Comandos: `\symbf` (negrita), `\symit`, `\symcal`, `\symbb`, `\symrm`.
 - `\setmathfont` acepta opciones y rangos para mezclar fuentes.
