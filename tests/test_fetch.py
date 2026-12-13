@@ -193,7 +193,7 @@ def test_fetch_check_detects_changes_and_suffix(cfg, http_server):
     assert check.sha256
 
     raw = fetch.fetch_source(cfg, _source(url=f"{http_server}/raw"), None)
-    assert raw.path.endswith("raw.bin")
+    assert raw.path.endswith("raw.txt")
 
 
 def test_fetch_sends_if_modified_since(cfg, http_server):

@@ -80,8 +80,10 @@ def test_pdf_and_unknown_paths(monkeypatch, tmp_path):
 
 def test_pdf_without_pdftotext(monkeypatch, tmp_path):
     monkeypatch.setattr(normalize.shutil, "which", lambda name: None)
+    path = tmp_path / "x.pdf"
+    path.write_bytes(b"%PDF-1.4\n")
     with pytest.raises(normalize.NormalizeError):
-        normalize.normalize_path(tmp_path / "x.pdf")
+        normalize.normalize_path(path)
 
 
 def test_decode_fallback_and_suffixes(tmp_path):
