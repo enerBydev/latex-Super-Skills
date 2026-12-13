@@ -2,9 +2,27 @@
 
 from __future__ import annotations
 
+import tomllib
+from pathlib import Path
+
 import pytest
 
-from kbstack import evals
+from kbstack import config, evals, frontmatter, registry
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+GOLDEN = REPO_ROOT / "evals" / "golden.toml"
+DEBUG_SOURCES = {
+    "tex-se",
+    "tex-faq",
+    "latex-project-docs",
+    "latex2e-help-texinfo",
+    "ams-tex",
+    "biblatex",
+    "biber",
+    "fontspec",
+    "xetex",
+    "luatex",
+}
 
 
 def test_golden_loads(cfg):
@@ -67,3 +85,77 @@ def test_wildcard_expected(cfg, conn):
 def test_missing_golden_returns_empty(cfg):
     (cfg.root / "evals" / "golden.toml").unlink()
     assert evals.load_golden(cfg) == []
+
+
+# --------------------------------------------------------------------------- #
+# Golden set real del repositorio: cobertura, alternativas y tipos de caso
+# --------------------------------------------------------------------------- #
+
+
+def _golden_cases() -> list[dict]:
+    return tomllib.loads(GOLDEN.read_text(encoding="utf-8"))["case"]
+
+
+def _registry_ids() -> set[str]:
+    return {source.id for source in registry.load_registry(config.load(REPO_ROOT))}
+
+
+def _reference_sources() -> dict[str, list[str]]:
+    references: dict[str, list[str]] = {}
+    for path in sorted((REPO_ROOT / "references").glob("*.md")):
+        meta = frontmatter.parse(path.read_text(encoding="utf-8"))
+        sources = meta.get("sources")
+        if sources:
+            references[path.name] = [str(source) for source in sources]
+    return references
+
+
+def test_real_golden_loads():
+    cases = evals.load_golden(config.load(REPO_ROOT))
+    assert len(cases) >= 25
+
+
+def test_golden_has_at_least_25_unique_cases():
+    cases = _golden_cases()
+    assert len(cases) >= 25
+    ids = [case["id"] for case in cases]
+    assert len(ids) == len(set(ids))
+
+
+def test_golden_expected_alternatives_are_real():
+    ids = _registry_ids()
+    for case in _golden_cases():
+        assert case["expected"], case["id"]
+        for expected in case["expected"]:
+            if any(char in expected for char in "*?["):
+                assert expected.startswith("texlive-local/"), (
+                    f"{case['id']}: comodín fuera de la documentación local: {expected}"
+                )
+                assert expected != "texlive-local/", case["id"]
+            else:
+                assert expected in ids, (
+                    f"{case['id']}: alternativa inexistente en el registry: {expected}"
+                )
+
+
+def test_golden_covers_every_reference():
+    cases = _golden_cases()
+    references = _reference_sources()
+    assert references
+    for name, sources in references.items():
+        covered = any(
+            expected in sources
+            or (expected.startswith("texlive-local/") and "texlive-local" in sources)
+            for case in cases
+            for expected in case["expected"]
+        )
+        assert covered, f"{name} no tiene ningún caso en el golden set"
+
+
+def test_golden_has_enough_compile_error_cases():
+    errors = [case for case in _golden_cases() if case.get("kind") == "compile-error"]
+    assert len(errors) >= 5
+    for case in errors:
+        assert set(case["expected"]) & DEBUG_SOURCES, (
+            f"{case['id']}: un error de compilación debe apuntar a fuentes de depuración"
+        )

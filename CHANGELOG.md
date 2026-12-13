@@ -22,6 +22,15 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 - `PLAN.md` y `BACKLOG.md` se movieron al repositorio interno
   `docs/internal`; el backlog vive ahora como 21 GitHub Issues enlazadas.
+- Golden set de recuperación ampliado de 12 a 28 casos (`evals/golden.toml`):
+  una entrada por referencia, 6 casos de error de compilación y alternativas
+  locales/remotas reales. Nuevos tests en `tests/test_evals.py` verifican
+  cobertura de referencias, IDs del registry y mínimos de casos.
+- Medición del golden set. Solo documentación local de TinyTeX: 2 de 28 casos
+  evaluables (KOMA-Script), recall@5 = 1.0. Con 20 fuentes remotas de muestra:
+  recall@5 0.8182 → 0.7037 y MRR 0.5758 → 0.6574 al pasar de 12 a 28 casos
+  (11 → 27 casos evaluables); el set ampliado es más difícil y cubre temas sin
+  documentación indexada completa.
 
 ## [0.1.0] - 2026-12-10
 

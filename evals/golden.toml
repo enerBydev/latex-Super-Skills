@@ -2,63 +2,180 @@
 # Cada caso mide si la búsqueda devuelve al menos una fuente aceptable.
 # `expected` es una lista de alternativas (OR): IDs del registry o patrones
 # fnmatch para documentación local (texlive-local/<ruta>).
+#
+# Cobertura: al menos un caso por referencia de `references/` (ver el
+# comentario `ref-NN` de cada bloque) y >=5 casos `kind = "compile-error"`.
+# Los patrones locales solo se usan cuando la documentación instalada de TeX
+# Live cubre de verdad el tema; nunca para inflar el recall.
 
+# --------------------------------------------------------------------------- #
+# Una entrada por referencia
+# --------------------------------------------------------------------------- #
+
+# ref-00
 [[case]]
-id = "tables-tabularray"
+id = "mapa-documentacion"
+question = "mapa documentación oficial LaTeX project CTAN"
+expected = ["latex-project-docs", "ctan"]
+
+# ref-01
+[[case]]
+id = "nucleo-tex-motores"
+question = "catcode tokens macros primitivas motores TeX pdfTeX XeTeX LuaTeX"
+expected = ["tex-by-topic", "knuth-tex", "pdftex", "xetex", "luatex"]
+
+# ref-02
+[[case]]
+id = "latex2e-estructura"
+question = "documentclass entornos hooks estructura LaTeX2e"
+expected = ["latex-project-docs", "latex2e-help-texinfo"]
+
+# ref-03
+[[case]]
+id = "expl3-funciones"
+question = "expl3 funciones variables claves l3build"
+expected = ["latex3", "latex-project-docs"]
+
+# ref-04
+[[case]]
+id = "math-amsmath"
+question = "amsmath align ecuaciones fracciones"
+expected = ["ams-tex", "unicode-math", "more-math-into-latex", "tex-se"]
+
+# ref-05
+[[case]]
+id = "tablas-tabularray"
 question = "tabularray longtable booktabs tabla"
-expected = ["tabularray", "texlive-local/*tabularray*"]
+expected = ["tabularray", "siunitx", "latex-companion", "tex-se"]
+
+# ref-06
+[[case]]
+id = "bib-biblatex"
+question = "biblatex biber citas bibliografía"
+expected = ["biblatex", "biber", "jabref", "zotero"]
+
+# ref-07
+[[case]]
+id = "tikz-graficos"
+question = "tikz pgfplots figuras nodos"
+expected = ["pgf-tikz", "pgfplots-gallery", "texample", "dvisvgm"]
+
+# ref-08
+[[case]]
+id = "tesis-koma"
+question = "tesis book KOMA-Script memoir plantilla"
+expected = ["koma-script", "memoir", "latex-project-docs", "texlive-local/latex/koma-script/*"]
+
+# ref-09
+[[case]]
+id = "depuracion-log"
+question = "depurar log errores LaTeX"
+expected = ["tex-faq", "tex-se", "latexmk", "chktex"]
+
+# ref-10
+[[case]]
+id = "fuentes-fontspec"
+question = "fontspec unicode-math fuentes XeLaTeX"
+expected = ["fontspec", "unicode-math", "bringhurst", "latex-project-docs"]
+
+# ref-11
+[[case]]
+id = "pdf-accesible"
+question = "PDF/UA etiquetado accesibilidad hyperref metadatos"
+expected = ["latex-project-docs", "hyperref", "qpdf", "poppler"]
+
+# ref-12
+[[case]]
+id = "editorial-revista"
+question = "enviar paper revista camera ready arXiv"
+expected = ["overleaf-learn", "ctan", "tugboat", "guide-to-latex"]
+
+# ref-13
+[[case]]
+id = "comunidad-texse"
+question = "TeX Stack Exchange preguntar comunidad"
+expected = ["tex-se", "tex-faq", "tug", "cervantex", "wikibooks-latex"]
+
+# --------------------------------------------------------------------------- #
+# Errores de compilación (kind = "compile-error")
+# --------------------------------------------------------------------------- #
 
 [[case]]
-id = "math-align"
-question = "amsmath align equations fractions"
-expected = ["ams-tex", "texlive-local/*amsmath*"]
-
-[[case]]
-id = "bib-biber"
-question = "biblatex biber bibliography undefined citation"
-expected = ["biblatex", "biber", "texlive-local/*biblatex*"]
-
-[[case]]
-id = "tikz-flowchart"
-question = "tikz flowchart nodes arrows positioning"
-expected = ["pgf-tikz", "texlive-local/*pgf*"]
-
-[[case]]
-id = "fonts-fontspec"
-question = "fontspec unicode-math xelatex lualatex font"
-expected = ["fontspec", "unicode-math", "texlive-local/*fontspec*"]
-
-[[case]]
-id = "compile-error"
-question = "Undefined control sequence missing $ inserted debug log"
+id = "error-undefined-control"
+kind = "compile-error"
+question = "Undefined control sequence comando desconocido"
 expected = ["tex-se", "tex-faq", "latex-project-docs"]
 
 [[case]]
-id = "beamer"
-question = "beamer presentation overlays frames"
-expected = ["beamer", "texlive-local/*beamer*"]
+id = "error-missing-dollar"
+kind = "compile-error"
+question = "Missing $ inserted modo matemático"
+expected = ["tex-se", "tex-faq", "ams-tex"]
 
 [[case]]
-id = "thesis"
-question = "thesis book class frontmatter chapter bibliography"
-expected = ["memoir", "koma-script", "latex-project-docs"]
+id = "error-runaway-argument"
+kind = "compile-error"
+question = "Runaway argument File ended while scanning use of"
+expected = ["tex-se", "tex-faq", "latex-project-docs"]
 
 [[case]]
-id = "accessibility"
-question = "tagged PDF accessibility PDF/UA metadata"
-expected = ["latex-project-docs", "hyperref"]
+id = "error-environment-undefined"
+kind = "compile-error"
+question = "Environment theorem undefined begin end"
+expected = ["tex-se", "tex-faq", "latex2e-help-texinfo"]
 
 [[case]]
-id = "units"
-question = "siunitx units numbers table S column"
-expected = ["siunitx", "texlive-local/*siunitx*"]
+id = "error-biber-backend"
+kind = "compile-error"
+question = "Package biblatex Error Biber backend"
+expected = ["biblatex", "biber", "tex-se"]
 
 [[case]]
-id = "expl3"
-question = "expl3 LaTeX3 package writing l3build"
-expected = ["latex3", "latex-project-docs"]
+id = "error-fontspec-engine"
+kind = "compile-error"
+question = "fontspec requires XeLaTeX or LuaLaTeX"
+expected = ["fontspec", "xetex", "luatex", "tex-se"]
+
+# --------------------------------------------------------------------------- #
+# Casos transversales adicionales
+# --------------------------------------------------------------------------- #
 
 [[case]]
-id = "texlive"
-question = "TeX Live install tlmgr package missing sty"
-expected = ["texlive-guide", "texlive-local/*"]
+id = "koma-typearea"
+question = "KOMA-Script typearea márgenes scrbook"
+expected = ["koma-script", "texlive-local/latex/koma-script/*"]
+
+[[case]]
+id = "beamer-overlays"
+question = "beamer overlays pause frames"
+expected = ["beamer", "latex-project-docs"]
+
+[[case]]
+id = "siunitx-columnas"
+question = "siunitx columna S unidades tabla"
+expected = ["siunitx", "tabularray"]
+
+[[case]]
+id = "hyperref-metadatos"
+question = "hyperref pdftitle pdfauthor metadatos"
+expected = ["hyperref", "latex-project-docs"]
+
+[[case]]
+id = "latexmk-compilar"
+question = "latexmk compilación automática dependencias"
+expected = ["latexmk", "tex-se"]
+
+[[case]]
+id = "overleaf-plantillas"
+question = "Overleaf plantillas colaboración"
+expected = ["overleaf-learn", "ctan"]
+
+[[case]]
+id = "tugboat-articulo"
+question = "TUGboat artículo estilo"
+expected = ["tugboat", "tug"]
+
+[[case]]
+id = "pdfa-verificacion"
+question = "PDF/A validación qpdf poppler"
+expected = ["qpdf", "poppler", "latex-project-docs"]
