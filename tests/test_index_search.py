@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from kbstack import index, registry, search, store
+from kbstack import fetch, index, registry, search, store
 
 
 def test_build_index(indexed):
@@ -62,6 +64,29 @@ def test_local_documents_are_indexed(conn):
     doc_ids = [document["doc_id"] for document in store.list_documents(conn)]
     assert any(doc_id.startswith("texlive-local/") for doc_id in doc_ids)
 
+
+def test_local_limit_precedence(cfg, monkeypatch):
+    """Un --limit explícito anula el lock; 0 es sin tope y sin lock manda el default."""
+    sources = registry.load_registry(cfg)
+    lock = registry.load_lock(cfg)
+    entry = lock["sources"]["fixture-local"]
+    root = Path(entry["root"])
+    for name in ("a.txt", "b.txt"):
+        (root / name).write_text("contenido local\n", encoding="utf-8")
+    only = {"fixture-local"}
+
+    # El lock guarda limit=10: caben los tres archivos.
+    assert len(index.collect_candidates(cfg, sources, lock, only=only)) == 3
+    # Un --limit explícito manda sobre el lock.
+    assert len(index.collect_candidates(cfg, sources, lock, only=only, local_limit=2)) == 2
+    # 0 significa sin tope, incluso con un lock más restrictivo.
+    entry["limit"] = 1
+    assert len(index.collect_candidates(cfg, sources, lock, only=only)) == 1
+    assert len(index.collect_candidates(cfg, sources, lock, only=only, local_limit=0)) == 3
+    # Sin límite guardado se aplica el default calibrado.
+    del entry["limit"]
+    monkeypatch.setattr(fetch, "DEFAULT_LOCAL_LIMIT", 2)
+    assert len(index.collect_candidates(cfg, sources, lock, only=only)) == 2
 
 def test_dedupe_docs_preserves_order():
     rows = [{"doc_id": "a"}, {"doc_id": "b"}, {"doc_id": "a"}]

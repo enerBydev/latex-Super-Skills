@@ -51,7 +51,11 @@ def collect_candidates(
             root = Path(root_value)
             if not root.is_dir():
                 continue
-            limit = entry.get("limit") or local_limit or 400
+            limit = (
+                local_limit
+                if local_limit is not None
+                else entry.get("limit") or fetch.DEFAULT_LOCAL_LIMIT
+            )
             for path in fetch.local_files(root, src.local_glob, limit=limit):
                 relative = path.relative_to(root).as_posix()
                 candidates.append(

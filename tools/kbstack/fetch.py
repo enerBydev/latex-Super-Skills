@@ -29,6 +29,11 @@ MIME_SUFFIXES = {
     "text/xml": ".xml",
 }
 
+# Tope por defecto al indexar documentación local de TeX Live. Se calibró con
+# scripts/benchmark_index.py: 400 cubre TinyTeX completo (115 archivos) en ~1 min
+# y acota una instalación completa. Un --limit explícito (0 = sin tope) manda.
+DEFAULT_LOCAL_LIMIT = 400
+
 
 class FetchError(RuntimeError):
     """La fuente no se pudo adquirir."""

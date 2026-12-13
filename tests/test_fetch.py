@@ -84,6 +84,8 @@ def test_local_files_filters_and_limits(tmp_path):
     files = fetch.local_files(tmp_path, "*.txt")
     assert [path.name for path in files] == ["a.txt", "b.txt"]
     assert [path.name for path in fetch.local_files(tmp_path, "*.txt", limit=1)] == ["a.txt"]
+    # limit=0 significa sin tope.
+    assert [path.name for path in fetch.local_files(tmp_path, "*.txt", limit=0)] == ["a.txt", "b.txt"]
 
 
 def test_fetch_http_conditional(cfg, http_server):
