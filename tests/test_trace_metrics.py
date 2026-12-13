@@ -57,3 +57,20 @@ def test_metrics_write(cfg, conn):
     path = cfg.root / relative
     assert path.is_file()
     assert json.loads(path.read_text(encoding="utf-8"))["sources"]["registered"] == 3
+
+
+def test_read_events_missing_file_and_blank_lines(cfg):
+    assert trace.read_events(cfg) == []
+    path = cfg.state_dir / "events.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n\n", encoding="utf-8")
+    assert trace.read_events(cfg) == []
+
+
+def test_metrics_eval_report_states(cfg, conn):
+    cfg.reports_dir.mkdir(parents=True, exist_ok=True)
+    path = cfg.reports_dir / "eval.json"
+    path.write_text(json.dumps({"summary": {"status": "ok"}}), encoding="utf-8")
+    assert metrics.collect(cfg, conn)["eval"]["status"] == "ok"
+    path.write_text("no-json", encoding="utf-8")
+    assert metrics.collect(cfg, conn)["eval"]["status"] == "corrupt"

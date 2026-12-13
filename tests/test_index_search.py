@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from kbstack import index, search, store
+from kbstack import index, registry, search, store
 
 
 def test_build_index(indexed):
@@ -66,3 +66,39 @@ def test_local_documents_are_indexed(conn):
 def test_dedupe_docs_preserves_order():
     rows = [{"doc_id": "a"}, {"doc_id": "b"}, {"doc_id": "a"}]
     assert search.dedupe_docs(rows) == ["a", "b"]
+
+
+def test_search_invalid_fts_raises(conn):
+    with pytest.raises(search.SearchError):
+        search._run(conn, "NEAR(", 5)
+
+
+def test_collect_candidates_edge_cases(cfg, tmp_path):
+    sources = registry.load_registry(cfg)
+    lock = registry.load_lock(cfg)
+    lock["sources"]["fixture-local"] = {"origin": "local"}
+    assert index.collect_candidates(cfg, sources, lock, only={"fixture-local"}) == []
+    lock["sources"]["fixture-local"] = {"origin": "local", "root": str(tmp_path / "no-dir")}
+    assert index.collect_candidates(cfg, sources, lock, only={"fixture-local"}) == []
+    lock["sources"]["fixture-book"] = {"path": "corpus/raw/fixture-doc/manual.txt"}
+    assert index.collect_candidates(cfg, sources, lock, only={"fixture-book"}) == []
+    lock["sources"]["fixture-doc"] = {"status": "fetched"}
+    assert index.collect_candidates(cfg, sources, lock, only={"fixture-doc"}) == []
+    lock["sources"]["fixture-doc"] = {"path": "corpus/raw/fixture-doc/no-existe.txt"}
+    assert index.collect_candidates(cfg, sources, lock, only={"fixture-doc"}) == []
+
+
+def test_build_index_empty_document(cfg):
+    raw = cfg.root / "corpus" / "raw" / "fixture-doc" / "vacio.txt"
+    raw.write_text("   \n", encoding="utf-8")
+    lock = registry.load_lock(cfg)
+    lock["sources"]["fixture-doc"]["path"] = "corpus/raw/fixture-doc/vacio.txt"
+    registry.save_lock(cfg, lock)
+    counts = index.build_index(cfg)
+    assert counts["errors"]
+
+
+def test_build_index_no_chunks(cfg, monkeypatch):
+    monkeypatch.setattr(index.normalize, "chunk_text", lambda text: [])
+    counts = index.build_index(cfg)
+    assert counts["errors"]

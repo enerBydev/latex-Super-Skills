@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 
 def _json(proc):
@@ -104,3 +108,175 @@ def test_version_command(cli, project):
     data = _json(cli(project, "version", "--json"))
     assert data["name"] == "latexkb"
     assert data["project_version"] == "0.1.0"
+
+
+def test_human_outputs(cli, project):
+    assert "OK" in cli(project, "validate").stdout
+    assert "Indexados" in cli(project, "index").stdout
+    assert "tabularray" in cli(project, "search", "tabularray").stdout
+    assert "Fixture manual" in cli(project, "get", "fixture-doc").stdout
+    assert "CC-BY-4.0" in cli(project, "cite", "fixture-doc").stdout
+    assert "fixture-doc" in cli(project, "status").stdout
+    assert "Health score" in cli(project, "doctor").stdout
+    assert "Auditoría" in cli(project, "audit").stdout
+    assert "Eval" in cli(project, "eval").stdout
+    assert "latexkb" in cli(project, "version").stdout
+    assert "sources" in cli(project, "metrics", "--no-write").stdout
+    assert "Reporte escrito" in cli(project, "report", "hueco humano").stdout
+    assert "Pipeline: OK" in cli(project, "pipeline").stdout
+
+
+def test_trace_human_empty(cli, project):
+    assert "Sin eventos." in cli(project, "trace").stdout
+
+
+def test_search_without_results_human(cli, project):
+    cli(project, "index")
+    assert "Sin resultados." in cli(project, "search", "zzzz-no-existe").stdout
+
+
+def test_sync_human_and_unknown_source(cli, project):
+    proc = cli(project, "sync", "--local")
+    assert proc.returncode == 0
+    assert "fixture-local" in proc.stdout
+    proc = cli(project, "sync", "--source", "no-existe")
+    assert proc.returncode == 2
+    assert "desconocidas" in proc.stderr
+
+
+def test_validate_failure_human(cli, project):
+    (project / "sources" / "registry.toml").write_text("[[source]\n", encoding="utf-8")
+    proc = cli(project, "validate")
+    assert proc.returncode == 1
+    assert "CON ERRORES" in proc.stdout
+
+
+def test_cite_unknown_document_fails(cli, project):
+    cli(project, "index")
+    proc = cli(project, "cite", "no-existe")
+    assert proc.returncode == 1
+    assert "no indexado" in proc.stderr
+
+
+def test_eval_strict_fails_when_not_evaluable(cli, project):
+    cli(project, "index")
+    (project / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "x"\nquestion = "zzz"\nexpected = ["no-existe"]\n', encoding="utf-8"
+    )
+    assert cli(project, "eval", "--strict").returncode == 1
+
+
+def test_invalid_root_returns_2(cli, tmp_path):
+    proc = cli(tmp_path, "version")
+    assert proc.returncode == 2
+    assert "kb.toml" in proc.stderr
+
+
+def test_version_flag(cli, project):
+    proc = cli(project, "--version")
+    assert proc.returncode == 0
+    assert "latexkb" in proc.stdout
+
+
+def test_root_option(cli, project):
+    assert cli(project, "--root", str(project), "version").returncode == 0
+
+
+def test_cli_registry_error_is_traced(cli, project):
+    (project / "sources" / "registry.toml").write_text("[[source]\n", encoding="utf-8")
+    proc = cli(project, "index")
+    assert proc.returncode == 1
+    assert "latexkb:" in proc.stderr
+    events = json.loads(cli(project, "trace", "--json").stdout)["events"]
+    assert events[-1]["status"] == "error"
+
+
+def test_cli_unexpected_error(cli, project):
+    (project / "inbox" / ".gitkeep").unlink()
+    (project / "inbox").rmdir()
+    (project / "inbox").write_text("no soy un directorio", encoding="utf-8")
+    proc = cli(project, "report", "x")
+    assert proc.returncode == 1
+    assert "error inesperado" in proc.stderr
+
+
+def test_commands_without_index_fail(cli, project):
+    for command in (("get", "x"), ("cite", "x"), ("eval",)):
+        proc = cli(project, *command)
+        assert proc.returncode == 1
+        assert "no hay índice" in proc.stderr
+
+
+def test_validate_reports_missing_and_bad_skills(cli, project):
+    (project / "SKILL.md").unlink()
+    assert "falta SKILL.md" in cli(project, "validate").stdout
+    (project / "SKILL.md").write_text("---\nname: x\n", encoding="utf-8")
+    assert "frontmatter inválido" in cli(project, "validate").stdout
+    (project / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+    assert "frontmatter sin 'description'" in cli(project, "validate").stdout
+
+
+def test_human_audit_with_findings(cli, project):
+    (project / "docs" / "README.md").write_text("[roto](no-existe.md)\n", encoding="utf-8")
+    proc = cli(project, "audit")
+    assert proc.returncode == 1
+    assert "enlace roto" in proc.stdout
+
+
+def test_sync_source_and_local_check(cli, project, monkeypatch):
+    lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
+    monkeypatch.setenv("TEXMFDOCDIR", lock["sources"]["fixture-local"]["root"])
+    assert cli(project, "sync", "--source", "fixture-local").returncode == 0
+    assert "not-modified" in cli(project, "sync", "--local", "--check").stdout
+
+
+def test_sync_error_is_reported(cli, project):
+    registry = project / "sources" / "registry.toml"
+    registry.write_text(
+        registry.read_text(encoding="utf-8")
+        + '\n[[source]]\nid = "roto"\ntitle = "Roto"\nkind = "official-doc"\n'
+        'url = "file:///no-existe"\nlicense = "C"\nfetch = "http"\n',
+        encoding="utf-8",
+    )
+    proc = cli(project, "sync", "--source", "roto", "--strict")
+    assert proc.returncode == 1
+    assert "roto" in proc.stdout
+
+
+def test_metrics_writes_report(cli, project):
+    assert cli(project, "metrics").returncode == 0
+    assert (project / "reports" / "metrics.json").is_file()
+
+
+def test_eval_strict_fails_below_min_recall(cli, project):
+    cli(project, "index")
+    (project / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "miss"\nquestion = "zzzz-sin-resultados"\nexpected = ["fixture-doc"]\n',
+        encoding="utf-8",
+    )
+    assert cli(project, "eval", "--strict").returncode == 1
+
+
+def test_pipeline_without_index_skips_eval(cli, project):
+    data = _json(cli(project, "pipeline", "--json"))
+    steps = {step["step"]: step for step in data["steps"]}
+    assert steps["eval"]["status"] == "skip"
+
+
+def test_module_entrypoint(project):
+    env = {
+        **os.environ,
+        "LATEXKB_ROOT": str(project),
+        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "tools"),
+    }
+    proc = subprocess.run(
+        [sys.executable, "-m", "kbstack", "version"],
+        cwd=project,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "latexkb" in proc.stdout

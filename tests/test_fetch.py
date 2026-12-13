@@ -16,6 +16,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     etag = '"fixture-etag"'
 
     def do_GET(self):  # noqa: N802 - API de http.server
+        if self.path == "/missing":
+            self.send_error(404)
+            return
+        if self.path == "/no-length":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(self.body)
+            return
         if self.headers.get("If-None-Match") == self.etag:
             self.send_response(304)
             self.end_headers()
@@ -132,3 +140,55 @@ def test_http_error_raises(cfg):
     source = _source(url="http://127.0.0.1:1/nope.txt")
     with pytest.raises(fetch.FetchError):
         fetch.fetch_source(cfg, source, None)
+
+
+def test_fetch_http_errors_and_limits(cfg, http_server):
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"{http_server}/missing"), None)
+    cfg.data["sync"]["max_bytes"] = 10
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"{http_server}/doc.txt"), None)
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"{http_server}/no-length"), None)
+
+
+def test_texmf_doc_root_from_kpsewhich(tmp_path, monkeypatch):
+    monkeypatch.delenv("TEXMFDOCDIR", raising=False)
+    monkeypatch.setattr(fetch.shutil, "which", lambda name: "/usr/bin/kpsewhich")
+
+    class Proc:
+        returncode = 0
+        stdout = str(tmp_path)
+
+    monkeypatch.setattr(fetch.subprocess, "run", lambda *args, **kwargs: Proc())
+    assert fetch.texmf_doc_root() == tmp_path
+
+    class Fail:
+        returncode = 1
+        stdout = ""
+
+    monkeypatch.setattr(fetch.subprocess, "run", lambda *args, **kwargs: Fail())
+    assert fetch.texmf_doc_root() is None
+
+
+def test_fetch_missing_file_url(cfg, tmp_path):
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, _source(url=f"file://{tmp_path / 'nope.txt'}"), None)
+
+
+def test_fetch_check_detects_changes_and_suffix(cfg, http_server):
+    source = _source(url=f"{http_server}/doc.txt")
+    result = fetch.fetch_source(cfg, source, None)
+    check = fetch.fetch_source(cfg, source, {"sha256": "distinto"}, check_only=True)
+    assert check.status == "would-update"
+    assert check.sha256
+
+    raw = fetch.fetch_source(cfg, _source(url=f"{http_server}/raw"), None)
+    assert raw.path.endswith("raw.bin")
+
+
+def test_fetch_sends_if_modified_since(cfg, http_server):
+    source = _source(url=f"{http_server}/doc.txt")
+    entry = {"last_modified": "Wed, 21 Oct 2015 07:28:00 GMT"}
+    result = fetch.fetch_source(cfg, source, entry)
+    assert result.status == "fetched"

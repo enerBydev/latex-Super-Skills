@@ -24,8 +24,17 @@ echo "== doctor"
 echo "== metrics"
 "$PY" tools/kb.py metrics
 
-echo "== pytest"
-"$PY" -m pytest
+if "$PY" -c "import coverage" >/dev/null 2>&1; then
+  echo "== coverage"
+  mkdir -p reports/coverage
+  "$PY" -m coverage run -m pytest
+  "$PY" -m coverage report
+  "$PY" -m coverage xml -o reports/coverage/coverage.xml
+  "$PY" -m coverage html -d reports/coverage/html
+else
+  echo "== pytest (coverage no instalado)"
+  "$PY" -m pytest
+fi
 
 if command -v shellcheck >/dev/null 2>&1; then
   echo "== shellcheck"

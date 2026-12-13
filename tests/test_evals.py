@@ -159,3 +159,19 @@ def test_golden_has_enough_compile_error_cases():
         assert set(case["expected"]) & DEBUG_SOURCES, (
             f"{case['id']}: un error de compilación debe apuntar a fuentes de depuración"
         )
+=======
+def test_golden_structural_errors(cfg):
+    path = cfg.root / "evals" / "golden.toml"
+    path.write_text("[[case]\n", encoding="utf-8")
+    with pytest.raises(evals.EvalError):
+        evals.load_golden(cfg)
+    path.write_text('case = "no-lista"\n', encoding="utf-8")
+    with pytest.raises(evals.EvalError):
+        evals.load_golden(cfg)
+    path.write_text('case = ["no-tabla"]\n', encoding="utf-8")
+    with pytest.raises(evals.EvalError):
+        evals.load_golden(cfg)
+    path.write_text('[[case]]\nid = "x"\nquestion = "a"\nexpected = "no-lista"\n', encoding="utf-8")
+    with pytest.raises(evals.EvalError):
+        evals.load_golden(cfg)
+>>>>>>> 59799fe (test(coverage): measure suite coverage and enforce 95% threshold)

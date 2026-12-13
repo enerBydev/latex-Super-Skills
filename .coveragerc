@@ -1,0 +1,11 @@
+# Medición de cobertura de la suite (coverage.py).
+# Se mide el paquete de herramientas, incluidos los subprocesos que lanzan los
+# tests de integración (CLI y servidor MCP) gracias a patch = subprocess.
+[run]
+source = tools
+patch = subprocess
+
+[report]
+show_missing = true
+skip_empty = true
+fail_under = 95

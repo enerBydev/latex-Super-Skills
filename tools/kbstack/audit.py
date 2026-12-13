@@ -27,6 +27,7 @@ def repo_files(root: Path) -> set[str]:
             continue
         rel = path.relative_to(root)
         parts = rel.parts
+        # En un worktree de git, .git es un archivo (gitdir: ...), no un directorio.
         if any(part in EXCLUDED_DIRS for part in parts):
             continue
         as_posix = rel.as_posix()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from kbstack import normalize
 
 
@@ -43,3 +45,50 @@ def test_chunk_text_single_page_and_heading_sections():
     sections = [chunk["section"] for chunk in chunks]
     assert any(section.startswith("1 Intro") for section in sections)
     assert any(section.startswith("2 Detalle") for section in sections)
+
+
+def test_pdf_and_unknown_paths(monkeypatch, tmp_path):
+    monkeypatch.setattr(normalize.shutil, "which", lambda name: "/usr/bin/pdftotext")
+
+    class Proc:
+        returncode = 0
+        stdout = "texto pdf"
+        stderr = ""
+
+    monkeypatch.setattr(normalize.subprocess, "run", lambda *args, **kwargs: Proc())
+    assert normalize.pdf_to_text(tmp_path / "x.pdf") == "texto pdf\n"
+
+    class Fail:
+        returncode = 1
+        stdout = ""
+        stderr = "boom"
+
+    monkeypatch.setattr(normalize.subprocess, "run", lambda *args, **kwargs: Fail())
+    with pytest.raises(normalize.NormalizeError):
+        normalize.pdf_to_text(tmp_path / "x.pdf")
+
+
+def test_pdf_without_pdftotext(monkeypatch, tmp_path):
+    monkeypatch.setattr(normalize.shutil, "which", lambda name: None)
+    with pytest.raises(normalize.NormalizeError):
+        normalize.normalize_path(tmp_path / "x.pdf")
+
+
+def test_decode_fallback_and_suffixes(tmp_path):
+    assert normalize._decode(b"\xff") == "ÿ"
+    unknown = tmp_path / "x.bin"
+    unknown.write_bytes(b"hola")
+    assert normalize.normalize_path(unknown) == "hola\n"
+    html = tmp_path / "x.html"
+    html.write_text("<h1>T</h1><p>Hola</p>", encoding="utf-8")
+    assert "# T" in normalize.normalize_path(html)
+
+
+def test_split_long_without_spaces():
+    pieces = normalize._split_long("x" * 300, 100)
+    assert all(len(piece) <= 100 for piece in pieces)
+    assert "".join(pieces) == "x" * 300
+
+
+def test_chunk_text_blank_returns_nothing():
+    assert normalize.chunk_text("   \n\n  ") == []
