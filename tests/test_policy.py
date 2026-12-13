@@ -1,6 +1,9 @@
-"""Políticas de ramas y títulos de PR."""
+"""Políticas de ramas, títulos de PR y pins de GitHub Actions."""
 
 from __future__ import annotations
+
+import re
+from pathlib import Path
 
 import pytest
 
@@ -78,3 +81,27 @@ def test_conventional_title_accepts(title):
 )
 def test_conventional_title_rejects(title):
     assert validate_conventional_title(title)
+
+
+USES_LINE = re.compile(r"^(?:-\s*)?uses:\s*(\S+)(?:\s+#\s*(v\d\S*))?$")
+PINNED_ACTION = re.compile(r"[\w.-]+/[\w.-]+(?:/[\w.-]+)*@[0-9a-f]{40}")
+
+
+def test_workflow_actions_are_sha_pinned_with_version_comment():
+    """Toda Action externa va fijada por SHA y con comentario de versión."""
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    problems: list[str] = []
+    for path in sorted(workflows.glob("*.yml")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines, 1):
+            match = USES_LINE.match(line.strip())
+            if not match:
+                continue
+            target, comment = match.groups()
+            if target.startswith(("./", "docker://")):
+                continue
+            if not PINNED_ACTION.fullmatch(target):
+                problems.append(f"{path.name}:{number}: {target} sin pin SHA")
+            elif not comment:
+                problems.append(f"{path.name}:{number}: {target} sin comentario de versión")
+    assert not problems, "\n".join(problems)

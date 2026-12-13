@@ -173,4 +173,4 @@ jobs:
           persist-credentials: false
 
       - name: Lint GitHub Actions workflows
-        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
