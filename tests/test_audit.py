@@ -36,10 +36,10 @@ def test_audit_clean(cfg):
     assert result["checks"]["manifest"]["actual"] == result["checks"]["manifest"]["listed"] - 1
 
 
-def test_repo_files_ignores_git_file(cfg):
-    """En worktrees y submódulos .git es un archivo, no un directorio."""
-    (cfg.root / ".git").write_text("gitdir: /tmp/worktree\n", encoding="utf-8")
-    assert ".git" not in audit.repo_files(cfg.root)
+def test_repo_files_ignores_git_pointer(tmp_path):
+    (tmp_path / ".git").write_text("gitdir: /ruta/al/worktree\n", encoding="utf-8")
+    (tmp_path / "kb.toml").write_text("", encoding="utf-8")
+    assert audit.repo_files(tmp_path) == {"kb.toml"}
 
 
 def test_manifest_missing_entry(cfg):

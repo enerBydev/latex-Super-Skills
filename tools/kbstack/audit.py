@@ -27,10 +27,9 @@ def repo_files(root: Path) -> set[str]:
             continue
         rel = path.relative_to(root)
         parts = rel.parts
-        # .git puede ser archivo en worktrees/submódulos, no solo directorio.
-        if parts and parts[0] == ".git":
-            continue
-        if any(part in EXCLUDED_DIRS for part in parts[:-1]):
+        # En un worktree de git, `.git` es un archivo en la raíz (puntero al
+        # gitdir), no un directorio: también se excluye.
+        if rel.name == ".git" or any(part in EXCLUDED_DIRS for part in parts[:-1]):
             continue
         as_posix = rel.as_posix()
         if any(as_posix == item or as_posix.startswith(item + "/") for item in EXCLUDED_RELATIVE):
