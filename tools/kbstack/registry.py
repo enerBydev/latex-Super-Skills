@@ -181,7 +181,10 @@ def source_state(src: Source, entry: dict | None) -> str:
         return "pointer"
     if not entry:
         return "missing"
-    if entry.get("status") == "skipped":
+    status = entry.get("status")
+    if status == "unsupported":
+        return "unsupported"
+    if status == "skipped":
         return "skipped"
     fetched = config.parse_iso(entry.get("fetched_at", ""))
     if fetched is None:

@@ -80,6 +80,72 @@ def test_sync_check_and_local_unavailable(cli, project, monkeypatch):
     assert data["results"][0]["status"] in ("local", "unavailable")
 
 
+def test_sync_success_clears_previous_error(cli, project, tmp_path):
+    doc = tmp_path / "fixture-http.txt"
+    doc.write_text("contenido remoto\n", encoding="utf-8")
+    registry_path = project / "sources" / "registry.toml"
+    registry_path.write_text(
+        registry_path.read_text(encoding="utf-8")
+        + f"""
+[[source]]
+id = "fixture-http"
+title = "Fixture HTTP"
+kind = "official-doc"
+url = "file://{doc}"
+license = "CC-BY-4.0"
+priority = "P0"
+update = "monthly"
+fetch = "http"
+""",
+        encoding="utf-8",
+    )
+    lock_path = project / "sources" / "sources.lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    lock["sources"]["fixture-http"] = {
+        "status": "error",
+        "error": "fallo anterior",
+        "url": f"file://{doc}",
+    }
+    lock_path.write_text(json.dumps(lock), encoding="utf-8")
+
+    data = _json(cli(project, "sync", "--source", "fixture-http", "--json"))
+    assert data["results"][0]["status"] == "fetched"
+    entry = json.loads(lock_path.read_text(encoding="utf-8"))["sources"]["fixture-http"]
+    assert "error" not in entry
+    assert entry["status"] == "fetched"
+
+
+def test_sync_git_is_unsupported_and_status_reports_it(cli, project):
+    registry_path = project / "sources" / "registry.toml"
+    registry_path.write_text(
+        registry_path.read_text(encoding="utf-8")
+        + """
+[[source]]
+id = "fixture-git"
+title = "Fixture git"
+kind = "source"
+url = "https://github.com/example/repo"
+license = "MIT"
+priority = "P0"
+update = "monthly"
+fetch = "git"
+""",
+        encoding="utf-8",
+    )
+
+    data = _json(cli(project, "sync", "--source", "fixture-git", "--json"))
+    assert data["results"][0]["status"] == "unsupported"
+
+    lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
+    entry = lock["sources"]["fixture-git"]
+    assert entry["status"] == "unsupported"
+    assert "path" not in entry
+
+    status = _json(cli(project, "status", "--json"))
+    row = next(row for row in status["rows"] if row["id"] == "fixture-git")
+    assert row["state"] == "unsupported"
+
+
 def test_doctor(cli, project):
     proc = cli(project, "doctor", "--json")
     data = json.loads(proc.stdout)

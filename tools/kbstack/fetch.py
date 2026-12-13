@@ -154,6 +154,22 @@ def fetch_source(
             detail="pointer-only: se referencia, no se empaqueta",
             extra={"packaging": "pointer-only"},
         )
+    if src.fetch == "git":
+        detail = (
+            "fetch=git no implementado: latexkb no clona repositorios; "
+            "usa la documentación publicada de la fuente"
+        )
+        return FetchResult(
+            status="unsupported",
+            source_id=src.id,
+            detail=detail,
+            extra={
+                "status": "unsupported",
+                "fetch": "git",
+                "detail": detail,
+                "checked_at": config.iso_now(),
+            },
+        )
 
     timeout = int(cfg.sync_config.get("timeout_seconds", 30))
     max_bytes = int(cfg.sync_config.get("max_bytes", 50 * 1024 * 1024))

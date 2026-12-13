@@ -365,9 +365,14 @@ def cmd_sync(cfg, args, _trace) -> int:
         if args.check:
             continue
         if result.status == "not-modified":
-            lock["sources"][src.id] = result.extra
+            updated = dict(result.extra)
+            updated.pop("error", None)
+            lock["sources"][src.id] = updated
+        elif result.status == "unsupported":
+            lock["sources"][src.id] = dict(result.extra)
         elif result.status != "would-update":
             merged = {**(entry or {}), **result.extra}
+            merged.pop("error", None)
             merged.setdefault("status", result.status)
             lock["sources"][src.id] = merged
     if not args.check:

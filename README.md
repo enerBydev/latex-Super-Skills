@@ -116,6 +116,11 @@ El benchmark reporta recall@k, MRR, latencia media/p95 y el coste de indexado
 `chunk_embeddings` del mismo SQLite; `latexkb audit` y `validate` no dependen
 de ellos.
 
+Las fuentes con `fetch = "git"` no se descargan: `latexkb sync` las marca como
+`unsupported` en el lock y en `status` (nunca indexa la página HTML del
+repositorio). Consulta su documentación publicada o clona el repositorio por tu
+cuenta.
+
 ## Instalación en agentes
 
 ```bash

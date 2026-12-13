@@ -1,7 +1,46 @@
 {
-  "generated_at": "2026-12-13T19:42:34Z",
+  "generated_at": "2026-12-13T22:50:02Z",
   "lockfile_version": 1,
   "sources": {
+    "ams-tex": {
+      "ctan": "amsmath",
+      "etag": "\"3780743467\"",
+      "fetched_at": "2026-12-13T19:20:08Z",
+      "last_modified": "Fri, 30 Oct 2026 13:30:11 GMT",
+      "path": "corpus/raw/ams-tex/amsldoc.pdf",
+      "sha256": "e0fda2bf722207be040e256126c84f40381db4e62a99731407f23ba06e37a7ee",
+      "source_url": "https://www.ams.org/tex",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/latex/required/amsmath/amsldoc.pdf"
+    },
+    "beamer": {
+      "ctan": "beamer",
+      "etag": "\"6a8725b5-209dc9\"",
+      "fetched_at": "2026-12-13T19:20:10Z",
+      "last_modified": "Thu, 20 Aug 2026 16:05:09 GMT",
+      "path": "corpus/raw/beamer/beameruserguide.pdf",
+      "sha256": "02910f31fb94c4cbb9b946a0e491ce53b76b6bdaecc924f6353ea541a521724b",
+      "source_url": "https://ctan.org/pkg/beamer",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/latex/contrib/beamer/doc/beameruserguide.pdf"
+    },
+    "biber": {
+      "checked_at": "2026-12-13T22:49:54Z",
+      "detail": "fetch=git no implementado: latexkb no clona repositorios; usa la documentación publicada de la fuente",
+      "fetch": "git",
+      "status": "unsupported"
+    },
+    "biblatex": {
+      "ctan": "biblatex",
+      "etag": "\"6b0c3410-1a9e7b\"",
+      "fetched_at": "2026-12-13T19:29:27Z",
+      "last_modified": "Sun, 29 Nov 2026 14:17:52 GMT",
+      "path": "corpus/raw/biblatex/biblatex.pdf",
+      "sha256": "5e7456dbd2f6c8e1a16168806e9414ea81ecfe17d30eab6b69bb467e646eed23",
+      "source_url": "https://ctan.org/pkg/biblatex",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/latex/contrib/biblatex/doc/biblatex.pdf"
+    },
     "cervantex-faq": {
       "etag": "\"85314-41363c8e54000\"",
       "fetched_at": "2026-12-13T19:41:36Z",
@@ -11,6 +50,88 @@
       "status": "fetched",
       "url": "https://mirror.ctan.org/help/es-tex-faq/FAQ-CervanTeX.pdf"
     },
+    "ctan": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:30:39Z",
+      "last_modified": "",
+      "path": "corpus/raw/ctan/document.html",
+      "sha256": "931e2601a452a82ef390e1ed900056c28da2be4d3c1f7f04cf3d395a8e5377f8",
+      "status": "fetched",
+      "url": "https://ctan.org"
+    },
+    "fontspec": {
+      "checked_at": "2026-12-13T19:29:29Z",
+      "ctan": "fontspec",
+      "etag": "\"2461712916\"",
+      "fetched_at": "2026-12-13T22:50:00Z",
+      "last_modified": "Tue, 11 Aug 2026 14:12:43 GMT",
+      "path": "corpus/raw/fontspec/fontspec.pdf",
+      "sha256": "34fcfe0ab29e6774370189284a1babc0c6516fcfe32ad24a3681a8867a84fc7e",
+      "source_url": "https://ctan.org/pkg/fontspec",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/unicodetex/latex/fontspec/fontspec.pdf"
+    },
+    "hyperref": {
+      "checked_at": "2026-12-13T19:30:11Z",
+      "ctan": "hyperref",
+      "etag": "\"4e837-66195fadbe3c0\"",
+      "fetched_at": "2026-12-13T22:50:02Z",
+      "last_modified": "Tue, 01 Dec 2026 17:37:27 GMT",
+      "path": "corpus/raw/hyperref/hyperref-doc.pdf",
+      "sha256": "8fda7230a1c8382662f4f0216aa363ce02b598a98a70bb639d82481298413b14",
+      "source_url": "https://ctan.org/pkg/hyperref",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/latex/contrib/hyperref/doc/hyperref-doc.pdf"
+    },
+    "knuth-tex": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:30:38Z",
+      "last_modified": "",
+      "path": "corpus/raw/knuth-tex/tex.html",
+      "sha256": "35015bcd0ffa77f5e296501f7c1ed9cb260828464d85cd8043b71ad3f3355b5f",
+      "status": "fetched",
+      "url": "https://ctan.org/pkg/tex"
+    },
+    "latex-companion": {
+      "packaging": "pointer-only",
+      "status": "skipped"
+    },
+    "latex-project-docs": {
+      "checked_at": "2026-12-13T19:30:27Z",
+      "etag": "\"6b19c0a1-5978\"",
+      "fetched_at": "2026-12-13T19:30:48Z",
+      "last_modified": "Wed, 09 Dec 2026 20:57:05 GMT",
+      "path": "corpus/raw/latex-project-docs/documentation.html",
+      "sha256": "6b42102760bfd8fafa11ebc9d5f57d16a72838145472f0c6cafa6798d5ea0406",
+      "status": "fetched",
+      "url": "https://www.latex-project.org/help/documentation/"
+    },
+    "latex2e-help-texinfo": {
+      "ctan": "latex2e-help-texinfo",
+      "etag": "\"1376512049\"",
+      "fetched_at": "2026-12-13T19:30:29Z",
+      "last_modified": "Tue, 09 Jun 2026 14:56:39 GMT",
+      "path": "corpus/raw/latex2e-help-texinfo/latex2e.pdf",
+      "sha256": "187660f97bce897800c82167c9c65869b9f948203b8a907c99dcb93077774b87",
+      "source_url": "https://latexref.xyz",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/info/latex2e-help-texinfo/latex2e.pdf"
+    },
+    "latexmk": {
+      "ctan": "latexmk",
+      "etag": "\"2b056-6611ab439e140\"",
+      "fetched_at": "2026-12-13T19:30:16Z",
+      "last_modified": "Wed, 25 Nov 2026 14:33:01 GMT",
+      "path": "corpus/raw/latexmk/latexmk.pdf",
+      "sha256": "c70a5ea240d7a652af0a2db3c57f4e04546c0939c9b5ca4a70b7bbf34eba547b",
+      "source_url": "https://ctan.org/pkg/latexmk",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/support/latexmk/latexmk.pdf"
+    },
+    "lshort": {
+      "packaging": "pointer-only",
+      "status": "skipped"
+    },
     "lshort-spanish": {
       "etag": "\"53fc98c0-1cedff\"",
       "fetched_at": "2026-12-13T19:40:58Z",
@@ -19,6 +140,108 @@
       "sha256": "963de726180a5982be0935c1989e922814fbf6f31dcb6320400845748cbb99b6",
       "status": "fetched",
       "url": "https://mirror.ctan.org/info/lshort/spanish/lshort-a4.pdf"
+    },
+    "luatex": {
+      "checked_at": "2026-12-13T19:30:37Z",
+      "etag": "\"69fbb6e1-1124\"",
+      "fetched_at": "2026-12-13T19:30:49Z",
+      "last_modified": "Wed, 06 May 2026 21:47:13 GMT",
+      "path": "corpus/raw/luatex/document.html",
+      "sha256": "a2ccd25a2e8ad5aaec4dcedd620bbd1e80953d57cf455f15aa886927a8755b45",
+      "status": "fetched",
+      "url": "https://www.luatex.org"
+    },
+    "pdftex": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:30:35Z",
+      "last_modified": "",
+      "path": "corpus/raw/pdftex/pdftex.html",
+      "sha256": "fcb3314b2fe3069c2befe0ebb2634c77ba0dca26eee8536402fcf199d9620f28",
+      "status": "fetched",
+      "url": "https://www.tug.org/applications/pdftex/"
+    },
+    "pgf-tikz": {
+      "ctan": "pgf",
+      "etag": "\"90f6cc-65801d94a4a00\"",
+      "fetched_at": "2026-12-13T19:29:24Z",
+      "last_modified": "Sat, 01 Aug 2026 20:07:04 GMT",
+      "path": "corpus/raw/pgf-tikz/pgfmanual.pdf",
+      "sha256": "32cef61a3161754763a6368ea9ed67d07127dd37b7576db7c2cbefa56faf087c",
+      "source_url": "https://ctan.org/pkg/pgf",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/graphics/pgf/base/doc/generic/pgf/pgfmanual.pdf"
+    },
+    "siunitx": {
+      "ctan": "siunitx",
+      "etag": "\"6b0fe2f3-7265c\"",
+      "fetched_at": "2026-12-13T19:30:07Z",
+      "last_modified": "Wed, 02 Dec 2026 09:20:51 GMT",
+      "path": "corpus/raw/siunitx/siunitx.pdf",
+      "sha256": "f8107184a8ea34eaa7cac1b69185332fd63cb6b69822f4f334e68e888d169880",
+      "source_url": "https://ctan.org/pkg/siunitx",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/latex/contrib/siunitx/siunitx.pdf"
+    },
+    "tabularray": {
+      "ctan": "tabularray",
+      "etag": "\"e91b7-6448c44e17380\"",
+      "fetched_at": "2026-12-13T19:30:10Z",
+      "last_modified": "Thu, 27 Nov 2025 04:51:42 GMT",
+      "path": "corpus/raw/tabularray/tabularray.pdf",
+      "sha256": "de94fa40b3a9bec316150e438876700aa95d5566334d0055bdec5c6464ef3b2f",
+      "source_url": "https://ctan.org/pkg/tabularray",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/latex/contrib/tabularray/tabularray.pdf"
+    },
+    "tex-by-topic": {
+      "packaging": "pointer-only",
+      "status": "skipped"
+    },
+    "tex-program": {
+      "packaging": "pointer-only",
+      "status": "skipped"
+    },
+    "tex-se": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:30:39Z",
+      "last_modified": "",
+      "path": "corpus/raw/tex-se/document.html",
+      "sha256": "a5e7ff7afdcb753b752d1c87f5e21e9ca47b5a13a633a31c5e61b395b5a1adbf",
+      "status": "fetched",
+      "url": "https://tex.stackexchange.com"
+    },
+    "texbook": {
+      "packaging": "pointer-only",
+      "status": "skipped"
+    },
+    "texlive-guide": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:20:02Z",
+      "last_modified": "",
+      "path": "corpus/raw/texlive-guide/doc.html",
+      "sha256": "53134a7b1d188fe3927ebcacafe7d60e630ee8a3b67177573e22cb42617cce25",
+      "status": "fetched",
+      "url": "https://www.tug.org/texlive/doc.html"
+    },
+    "texlive-local": {
+      "fetched_at": "2026-12-13T19:20:02Z",
+      "files": 115,
+      "limit": 0,
+      "manifest_sha": "a26c609e0e5f8e5fbc1b6b9af33ab75be9f5b7912d0b8f31580534f419a58705",
+      "origin": "local",
+      "root": "/tmp/opencode/tinytex/.TinyTeX/texmf-dist/doc",
+      "status": "local"
+    },
+    "unicode-math": {
+      "ctan": "unicode-math",
+      "etag": "\"64d8ea4a-28bc1\"",
+      "fetched_at": "2026-12-13T19:29:31Z",
+      "last_modified": "Sun, 13 Aug 2023 14:35:54 GMT",
+      "path": "corpus/raw/unicode-math/unicode-math.pdf",
+      "sha256": "9bebea8e99b0271a8a294da0511e01d9628ec285343148f1dfc03cfb8c41ac3b",
+      "source_url": "https://ctan.org/pkg/unicode-math",
+      "status": "fetched",
+      "url": "https://mirrors.ctan.org/macros/unicodetex/latex/unicode-math/unicode-math.pdf"
     },
     "wikibooks-latex-es": {
       "etag": "",
@@ -46,6 +269,15 @@
       "sha256": "c1573a5f00a00f95603c29cbbed5433a6a8bc7f2e621478ea213b7238a491637",
       "status": "fetched",
       "url": "https://es.wikibooks.org/wiki/Manual_de_LaTeX/Escribiendo_texto/Tablas"
+    },
+    "xetex": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:30:36Z",
+      "last_modified": "",
+      "path": "corpus/raw/xetex/xetex.html",
+      "sha256": "de06db22ad0aa44ef6734855edba56b838917c626059ffa9bc47a29080b7d0e1",
+      "status": "fetched",
+      "url": "https://tug.org/xetex/"
     }
   }
 }

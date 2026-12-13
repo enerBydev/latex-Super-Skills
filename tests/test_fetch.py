@@ -202,3 +202,12 @@ def test_fetch_sends_if_modified_since(cfg, http_server):
     entry = {"last_modified": "Wed, 21 Oct 2015 07:28:00 GMT"}
     result = fetch.fetch_source(cfg, source, entry)
     assert result.status == "fetched"
+
+def test_git_fetch_is_unsupported(cfg):
+    # fetch=git no descarga la página HTML del repositorio como si fuera contenido.
+    source = _source(fetch="git", url="https://github.com/example/repo")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "unsupported"
+    assert result.extra["status"] == "unsupported"
+    assert "git" in result.detail
+    assert not (cfg.corpus_dir / "raw" / source.id).exists()
