@@ -37,6 +37,8 @@ def repo_files(root: Path) -> set[str]:
             continue
         if path.suffix in EXCLUDED_SUFFIXES:
             continue
+        if parts and parts[0] == ".git":
+            continue
         if parts and parts[0] == "inbox" and rel.name != ".gitkeep":
             continue
         files.add(as_posix)

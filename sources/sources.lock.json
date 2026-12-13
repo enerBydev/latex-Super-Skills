@@ -1,5 +1,51 @@
 {
+  "generated_at": "2026-12-13T19:42:34Z",
   "lockfile_version": 1,
-  "generated_at": "",
-  "sources": {}
+  "sources": {
+    "cervantex-faq": {
+      "etag": "\"85314-41363c8e54000\"",
+      "fetched_at": "2026-12-13T19:41:36Z",
+      "last_modified": "Wed, 10 May 2006 00:00:00 GMT",
+      "path": "corpus/raw/cervantex-faq/FAQ-CervanTeX.pdf",
+      "sha256": "52e0b4cf776b85b83fdced22bdfc3ab0adce470378fabb51591432cc31a6c618",
+      "status": "fetched",
+      "url": "https://mirror.ctan.org/help/es-tex-faq/FAQ-CervanTeX.pdf"
+    },
+    "lshort-spanish": {
+      "etag": "\"53fc98c0-1cedff\"",
+      "fetched_at": "2026-12-13T19:40:58Z",
+      "last_modified": "Tue, 26 Aug 2014 14:25:04 GMT",
+      "path": "corpus/raw/lshort-spanish/lshort-a4.pdf",
+      "sha256": "963de726180a5982be0935c1989e922814fbf6f31dcb6320400845748cbb99b6",
+      "status": "fetched",
+      "url": "https://mirror.ctan.org/info/lshort/spanish/lshort-a4.pdf"
+    },
+    "wikibooks-latex-es": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:40:54Z",
+      "last_modified": "Mon, 30 Nov 2026 15:43:24 GMT",
+      "path": "corpus/raw/wikibooks-latex-es/Manual_de_LaTeX.html",
+      "sha256": "682b65c606498bf1a4a85cec3e1325d8e3f6f3e707183421f368d235a465a18c",
+      "status": "fetched",
+      "url": "https://es.wikibooks.org/wiki/Manual_de_LaTeX"
+    },
+    "wikibooks-latex-es-matematicas": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:40:55Z",
+      "last_modified": "Sun, 29 Nov 2026 19:38:08 GMT",
+      "path": "corpus/raw/wikibooks-latex-es-matematicas/F%C3%B3rmulas_matem%C3%A1ticas.html",
+      "sha256": "2dd5c19be53760242ad9f35388fdca544376f482b5a8544e6eeda435f26a476f",
+      "status": "fetched",
+      "url": "https://es.wikibooks.org/wiki/Manual_de_LaTeX/F%C3%B3rmulas_matem%C3%A1ticas"
+    },
+    "wikibooks-latex-es-tablas": {
+      "etag": "",
+      "fetched_at": "2026-12-13T19:42:34Z",
+      "last_modified": "Sun, 29 Nov 2026 19:42:33 GMT",
+      "path": "corpus/raw/wikibooks-latex-es-tablas/Tablas.html",
+      "sha256": "c1573a5f00a00f95603c29cbbed5433a6a8bc7f2e621478ea213b7238a491637",
+      "status": "fetched",
+      "url": "https://es.wikibooks.org/wiki/Manual_de_LaTeX/Escribiendo_texto/Tablas"
+    }
+  }
 }

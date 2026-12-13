@@ -8,10 +8,6 @@ import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 
-TEXT_SUFFIXES = {
-    ".tex", ".md", ".txt", ".rst", ".json", ".toml", ".yaml", ".yml",
-    ".csv", ".tsv", ".log", ".bib", ".cls", ".sty", ".dtx", ".ins",
-}
 HTML_SUFFIXES = {".html", ".htm", ".xml"}
 
 
@@ -99,17 +95,24 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+_HTML_SNIFF_RE = re.compile(r"^\s*(?:<!doctype\s+html|<html[\s>])", re.IGNORECASE)
+
+
+def _looks_like_html(raw: bytes) -> bool:
+    """Detecta HTML aunque la URL no traiga extensión conocida."""
+    head = raw[:1024].decode("ascii", errors="ignore")
+    return bool(_HTML_SNIFF_RE.match(head))
+
+
 def normalize_path(path: Path, data: bytes | None = None) -> str:
-    """Extrae texto de un archivo según su extensión."""
+    """Extrae texto de un archivo según su extensión o su contenido."""
     suffix = path.suffix.lower()
-    if suffix == ".pdf":
-        return pdf_to_text(path)
     raw = data if data is not None else path.read_bytes()
+    if suffix == ".pdf" or raw.startswith(b"%PDF-"):
+        return pdf_to_text(path)
     text = _decode(raw)
-    if suffix in HTML_SUFFIXES:
+    if suffix in HTML_SUFFIXES or _looks_like_html(raw):
         return html_to_text(text)
-    if suffix in TEXT_SUFFIXES or not suffix:
-        return clean_text(text)
     return clean_text(text)
 
 

@@ -5,6 +5,13 @@ from __future__ import annotations
 from kbstack import audit
 
 
+def test_repo_files_ignores_worktree_git_file(tmp_path):
+    (tmp_path / ".git").write_text("gitdir: /elsewhere/.git/worktrees/x\n", encoding="utf-8")
+    (tmp_path / ".gitmodules").write_text("[submodule]\n", encoding="utf-8")
+    (tmp_path / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+    assert audit.repo_files(tmp_path) == {".gitmodules", "VERSION"}
+
+
 def _findings(result: dict, check: str) -> list[dict]:
     return [item for item in result["findings"] if item["check"] == check]
 

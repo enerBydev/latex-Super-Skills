@@ -68,6 +68,15 @@ def test_suffix_and_bin_fallback():
     assert fetch._suffix("https://x/doc.pdf") == ".pdf"
     assert fetch._suffix("https://x/doc") == ".bin"
     assert fetch._suffix("https://x/doc.tar.gz") == ".bin"
+    assert fetch._suffix("https://x/Manual_de_LaTeX", "text/html; charset=utf-8") == ".html"
+    assert fetch._suffix("https://x/doc", "application/pdf") == ".pdf"
+    assert fetch._suffix("https://x/doc", "application/octet-stream") == ".bin"
+
+
+def test_header_lookup_is_case_insensitive():
+    assert fetch._header({"content-type": "text/html"}, "Content-Type") == "text/html"
+    assert fetch._header({"ETag": '"x"'}, "etag") == '"x"'
+    assert fetch._header({}, "ETag") == ""
 
 
 def test_local_files_filters_and_limits(tmp_path):

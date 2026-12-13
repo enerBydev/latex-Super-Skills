@@ -18,6 +18,16 @@ from . import config, registry
 KNOWN_SUFFIXES = {
     ".pdf", ".html", ".htm", ".md", ".tex", ".txt", ".xml", ".json", ".rst",
 }
+MIME_SUFFIXES = {
+    "text/html": ".html",
+    "application/xhtml+xml": ".html",
+    "application/pdf": ".pdf",
+    "text/plain": ".txt",
+    "text/markdown": ".md",
+    "application/json": ".json",
+    "application/xml": ".xml",
+    "text/xml": ".xml",
+}
 
 
 class FetchError(RuntimeError):
@@ -37,10 +47,22 @@ class FetchResult:
     extra: dict = field(default_factory=dict)
 
 
-def _suffix(url: str) -> str:
+def _suffix(url: str, content_type: str = "") -> str:
+    """Extensión de destino: la de la URL o, si no hay, la del Content-Type."""
     path = urllib.parse.urlparse(url).path if "://" in url else url
     suffix = Path(path).suffix.lower()
-    return suffix if suffix in KNOWN_SUFFIXES else ".bin"
+    if suffix in KNOWN_SUFFIXES:
+        return suffix
+    mime = content_type.split(";", 1)[0].strip().lower()
+    return MIME_SUFFIXES.get(mime, ".bin")
+
+
+def _header(headers: dict, name: str) -> str:
+    """Lee una cabecera HTTP sin depender de mayúsculas (HTTP/2 usa minúsculas)."""
+    for key, value in headers.items():
+        if str(key).lower() == name.lower():
+            return str(value)
+    return ""
 
 
 def _http_get(url: str, headers: dict, timeout: int, max_bytes: int):
@@ -168,7 +190,8 @@ def fetch_source(
             sha256=sha,
         )
 
-    suffix = _suffix(src.url)
+    content_type = _header(headers, "Content-Type") if isinstance(headers, dict) else ""
+    suffix = _suffix(src.url, content_type)
     base = Path(urllib.parse.urlparse(src.url).path).name or "document"
     if not base.lower().endswith(suffix):
         base += suffix
@@ -177,8 +200,8 @@ def fetch_source(
     target = target_dir / base
     target.write_bytes(data)
     relative = target.relative_to(cfg.root).as_posix()
-    etag = headers.get("ETag", "") if isinstance(headers, dict) else ""
-    last_modified = headers.get("Last-Modified", "") if isinstance(headers, dict) else ""
+    etag = _header(headers, "ETag") if isinstance(headers, dict) else ""
+    last_modified = _header(headers, "Last-Modified") if isinstance(headers, dict) else ""
     meta = {
         "url": src.url,
         "etag": etag,

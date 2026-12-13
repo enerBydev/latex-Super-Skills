@@ -19,6 +19,16 @@ def test_html_to_text_strips_scripts_and_keeps_headings():
     assert "color:red" not in text
 
 
+def test_normalize_bin_sniffs_html_without_extension(tmp_path):
+    path = tmp_path / "descarga.bin"
+    html = "<!DOCTYPE html><html><body><h1>Hola</h1><p>Fórmulas</p></body></html>"
+    path.write_bytes(html.encode("utf-8"))
+    text = normalize.normalize_path(path)
+    assert "# Hola" in text
+    assert "Fórmulas" in text
+    assert "<h1>" not in text
+
+
 def test_clean_text_preserves_formfeed():
     text = normalize.clean_text("uno\n\fdos\n", keep_formfeed=True)
     assert "\f" in text
