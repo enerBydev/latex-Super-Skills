@@ -27,7 +27,7 @@ def repo_files(root: Path) -> set[str]:
             continue
         rel = path.relative_to(root)
         parts = rel.parts
-        if any(part in EXCLUDED_DIRS for part in parts[:-1]):
+        if any(part in EXCLUDED_DIRS for part in parts):
             continue
         as_posix = rel.as_posix()
         if any(as_posix == item or as_posix.startswith(item + "/") for item in EXCLUDED_RELATIVE):
