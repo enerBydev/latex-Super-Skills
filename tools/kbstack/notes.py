@@ -411,7 +411,7 @@ def list_notes(cfg: config.Config) -> dict:
                 row["title"] = str(meta.get("title", ""))
                 row["status"] = str(meta.get("status", ""))
                 row["target"] = str(meta.get("target", "")).strip() or path.name
-            row["promoted"] = (cfg.root / "references" / row["target"]).exists()
+            row["promoted"] = (cfg.root / "references" / str(row["target"])).exists()
             rows.append(row)
     return {"notes": len(rows), "rows": rows}
 
