@@ -179,3 +179,8 @@ expected = ["tugboat", "tug"]
 id = "pdfa-verificacion"
 question = "PDF/A validación qpdf poppler"
 expected = ["qpdf", "poppler", "latex-project-docs"]
+
+[[case]]
+id = "texlive-tlmgr"
+question = "TeX Live install tlmgr package missing sty"
+expected = ["texlive-guide", "texlive-local/*texlive*"]
