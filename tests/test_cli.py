@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 def _json(proc):
     assert proc.returncode == 0, proc.stderr
@@ -151,6 +153,24 @@ def test_doctor(cli, project):
     data = json.loads(proc.stdout)
     assert "score" in data
     assert proc.returncode == 0, data
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0,
+    reason="chmod 000 no restringe la lectura como root ni aplica en Windows",
+)
+def test_doctor_unreadable_index(cli, project):
+    _json(cli(project, "index", "--json"))
+    index_path = project / "index" / "kb.sqlite"
+    index_path.chmod(0)
+    try:
+        proc = cli(project, "doctor", "--json")
+    finally:
+        index_path.chmod(0o644)
+    data = json.loads(proc.stdout)  # sin traceback: el doctor sigue diagnosticando
+    checks = {check["id"]: check for check in data["checks"]}
+    assert checks["index"]["status"] == "fail"
+    assert proc.returncode == 1, data
 
 
 def test_report_writes_inbox(cli, project):

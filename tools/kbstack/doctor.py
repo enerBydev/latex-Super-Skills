@@ -68,20 +68,22 @@ def run(cfg: config.Config) -> dict:
         add("lockfile", "fail", str(exc))
 
     if cfg.index_path.is_file():
-        conn = store.connect_readonly(cfg)
-        if conn is None:
-            add("index", "warn", "sin índice: ejecuta sync e index")
-        else:
-            try:
+        conn = None
+        try:
+            conn = store.connect_readonly(cfg)
+            if conn is None:
+                add("index", "warn", "sin índice: ejecuta sync e index")
+            else:
                 stats = store.stats(conn)
                 add(
                     "index",
                     "ok" if stats["documents"] else "warn",
                     f"{stats['documents']} docs, {stats['chunks']} chunks",
                 )
-            except Exception as exc:  # noqa: BLE001
-                add("index", "fail", str(exc))
-            finally:
+        except Exception as exc:  # noqa: BLE001
+            add("index", "fail", str(exc))
+        finally:
+            if conn is not None:
                 conn.close()
     else:
         add("index", "warn", "sin índice: ejecuta sync e index")
