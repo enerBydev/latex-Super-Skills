@@ -14,7 +14,7 @@ role = "router"
 path = "SKILL.md"
 provides = ["latex-kb", "routing"]
 requires = []
-related = ["latex-core", "latex-math", "latex-tables", "latex-bib", "latex-graphics", "latex-debug"]
+related = ["latex-core", "latex-math", "latex-tables", "latex-bib", "latex-graphics", "latex-debug", "latex-beamer", "latex-thesis", "latex-paper"]
 
 [skills.latex-core]
 role = "spoke"
@@ -51,3 +51,21 @@ role = "spoke"
 path = "skills/latex-debug/SKILL.md"
 requires = ["latex-super-skills"]
 related = ["latex-core", "latex-bib", "latex-graphics"]
+
+[skills.latex-beamer]
+role = "spoke"
+path = "skills/latex-beamer/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-graphics", "latex-paper"]
+
+[skills.latex-thesis]
+role = "spoke"
+path = "skills/latex-thesis/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-core", "latex-bib", "latex-paper"]
+
+[skills.latex-paper]
+role = "spoke"
+path = "skills/latex-paper/SKILL.md"
+requires = ["latex-super-skills"]
+related = ["latex-bib", "latex-tables", "latex-thesis"]

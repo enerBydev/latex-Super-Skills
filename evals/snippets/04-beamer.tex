@@ -1,0 +1,59 @@
+% Dominio: presentaciones (beamer). Compila con pdfLaTeX.
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\setbeamertemplate{navigation symbols}{}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tikz}
+
+\title{Snippets compilables}
+\subtitle{Dominio beamer}
+\author{latex-Super-Skills}
+\date{\today}
+
+\begin{document}
+\frame{\titlepage}
+
+\begin{frame}{Overlays}
+  \begin{itemize}[<+-| alert@+>]
+    \item Primero aparece este punto.
+    \item Después aparece este otro.
+  \end{itemize}
+  \only<2>{Este texto solo existe en el paso 2.}
+\end{frame}
+
+\begin{frame}{Columnas, bloques y una figura}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Idea}
+        Un bloque con texto breve.
+      \end{block}
+      \begin{alertblock}{Aviso}
+        Un aviso que destaca.
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.8]
+        \draw[->, thick] (0,0) -- (3,0) node[right] {$x$};
+        \draw[->, thick] (0,0) -- (0,2) node[above] {$y$};
+        \draw[thick, blue] (0,0) parabola (2.5,1.8);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Tabla}
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    Dominio & Snippets \\
+    \midrule
+    beamer & 1 \\
+    tesis  & 1 \\
+    paper  & 1 \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+\end{document}

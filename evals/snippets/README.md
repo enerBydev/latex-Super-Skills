@@ -23,3 +23,14 @@ No hace falta un TeX Live completo: Tectonic descarga sus paquetes bajo demanda
 en una caché local, y una distribución mínima necesita al menos `amsmath`,
 `booktabs` y las clases base. El test comprueba que cada snippet genera su PDF;
 guarda los PDF y la salida de cada motor como evidencia al probar una release.
+
+## Inventario
+
+| Snippet | Dominio |
+|---|---|
+| `01-minimal.tex` | estructura mínima de documento |
+| `02-math.tex` | matemáticas con amsmath |
+| `03-table.tex` | tablas con booktabs |
+| `04-beamer.tex` | presentaciones con beamer |
+| `05-thesis.tex` | tesis con book y preliminares |
+| `06-paper.tex` | paper con abstract y bibliografía |
