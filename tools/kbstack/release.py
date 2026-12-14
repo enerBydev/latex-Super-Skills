@@ -134,8 +134,9 @@ def _mode(path: Path) -> int:
 
 def _build_bytes(root: Path, prefix: str, entries: list[str], manifest: dict, epoch: int) -> bytes:
     buffer = io.BytesIO()
-    with gzip.GzipFile(filename="", mode="wb", fileobj=buffer, mtime=epoch, compresslevel=9) as gz:
-        with tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:
+    with gzip.GzipFile(filename="", mode="wb", fileobj=buffer, mtime=epoch, compresslevel=9) as gz, tarfile.open(
+        fileobj=gz, mode="w", format=tarfile.PAX_FORMAT
+    ) as tar:
             for name in entries:
                 path = root / name
                 data = path.read_bytes()
@@ -235,8 +236,8 @@ def verify(tarball: Path | str, dest: Path | str | None = None) -> dict:
     checksum_path = tarball.with_name(tarball.name + CHECKSUM_SUFFIX)
     checksum_ok = None
     if checksum_path.is_file():
-        expected = checksum_path.read_text(encoding="utf-8").split()
-        checksum_ok = bool(expected) and expected[0] == digest
+        checksum_fields = checksum_path.read_text(encoding="utf-8").split()
+        checksum_ok = bool(checksum_fields) and checksum_fields[0] == digest
         if not checksum_ok:
             errors.append(f"sha256 no coincide con {checksum_path.name}")
     with tarfile.open(tarball, "r:gz") as tar:
@@ -247,19 +248,29 @@ def verify(tarball: Path | str, dest: Path | str | None = None) -> dict:
             raise ReleaseError(f"el tarball debe contener un único {MANIFEST_NAME}")
         manifest_name = manifest_names[0]
         prefix = manifest_name[: -len("/" + MANIFEST_NAME)]
-        manifest = json.loads(tar.extractfile(manifest_name).read())
-        expected = {f"{prefix}/{item['path']}": item for item in manifest.get("files", [])}
+        manifest_file = tar.extractfile(manifest_name)
+        if manifest_file is None:
+            raise ReleaseError(f"no se puede leer {MANIFEST_NAME}")
+        manifest_data = json.loads(manifest_file.read())
+        files = manifest_data.get("files") or []
+        if not isinstance(files, list) or not all(isinstance(item, dict) for item in files):
+            raise ReleaseError(f"{MANIFEST_NAME} con lista de archivos inválida")
+        expected_files = {f"{prefix}/{item['path']}": item for item in files}
         actual = {member.name: member for member in members if member.name != manifest_name}
-        for name in sorted(set(expected) - set(actual)):
+        for name in sorted(set(expected_files) - set(actual)):
             errors.append(f"falta en el tarball: {name}")
-        for name in sorted(set(actual) - set(expected)):
+        for name in sorted(set(actual) - set(expected_files)):
             errors.append(f"sobra en el tarball: {name}")
-        epoch = int(manifest.get("epoch", -1))
-        for name, item in expected.items():
+        epoch = int(manifest_data.get("epoch", -1))
+        for name, item in expected_files.items():
             member = actual.get(name)
             if member is None:
                 continue
-            data = tar.extractfile(member).read()
+            member_file = tar.extractfile(member)
+            if member_file is None:
+                errors.append(f"no se puede leer: {name}")
+                continue
+            data = member_file.read()
             if len(data) != item["size"]:
                 errors.append(f"tamaño distinto: {name}")
             if hashlib.sha256(data).hexdigest() != item["sha256"]:
@@ -274,7 +285,7 @@ def verify(tarball: Path | str, dest: Path | str | None = None) -> dict:
         "sha256": digest,
         "checksum_file": checksum_path.as_posix() if checksum_path.is_file() else None,
         "checksum_ok": checksum_ok,
-        "files": len(expected),
+        "files": len(expected_files),
         "errors": errors,
     }
     if dest is not None:

@@ -48,7 +48,7 @@ def test_tarball_layout_excludes_generated_and_submodules(cfg, tmp_path):
     package = release.build(cfg, tmp_path)
     with tarfile.open(package.path, "r:gz") as tar:
         names = tar.getnames()
-    prefix = f"latex-fixture-0.1.0"
+    prefix = "latex-fixture-0.1.0"
     assert f"{prefix}/SKILL.md" in names
     assert f"{prefix}/{release.MANIFEST_NAME}" in names
     assert all(name.startswith(prefix + "/") for name in names)
