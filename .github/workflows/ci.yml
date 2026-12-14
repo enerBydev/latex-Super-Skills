@@ -147,23 +147,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install TeX Live
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install TeX Live and pytest
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             texlive-latex-base texlive-latex-recommended texlive-latex-extra \
             texlive-fonts-recommended lmodern
+          python3 -m pip install --upgrade pip pytest
 
-      - name: Compile every snippet
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          for file in evals/snippets/*.tex; do
-            echo "::group::Compiling $file"
-            pdflatex -interaction=nonstopmode -halt-on-error \
-              -output-directory=build "$file"
-            echo "::endgroup::"
-          done
+      # Ejecuta los tests marcados 'compile' (snippets y notas) con un motor real:
+      # es la misma suite que el job 'tests' omite cuando no hay TeX, pero aquí
+      # sí hay motor, así que no se salta ninguno.
+      - name: Run compile-marked tests
+        run: python3 -m pytest -m compile -q
 
   install-smoke:
     name: Installer smoke test
