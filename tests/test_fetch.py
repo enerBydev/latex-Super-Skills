@@ -23,6 +23,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(self.body)
             return
+        if self.path == "/always-304":
+            self.send_response(304)
+            self.end_headers()
+            return
         if self.headers.get("If-None-Match") == self.etag:
             self.send_response(304)
             self.end_headers()
@@ -86,6 +90,32 @@ def test_local_files_filters_and_limits(tmp_path):
     assert [path.name for path in fetch.local_files(tmp_path, "*.txt", limit=1)] == ["a.txt"]
     # limit=0 significa sin tope.
     assert [path.name for path in fetch.local_files(tmp_path, "*.txt", limit=0)] == ["a.txt", "b.txt"]
+
+
+def test_fetch_304_without_local_file_downloads(cfg, http_server):
+    # Regresión: el lock distribuido puede traer ETag/Last-Modified sin corpus.
+    # Sin archivo local no se envían condicionales: un 304 dejaría el hueco.
+    source = _source(url=f"{http_server}/doc.txt")
+    entry = {
+        "etag": '"fixture-etag"',
+        "last_modified": "Wed, 21 Oct 2015 07:28:00 GMT",
+        "path": "corpus/raw/fixture-remote/doc.txt",
+        "sha256": "hash-viejo",
+    }
+    assert not (cfg.root / entry["path"]).exists()
+
+    result = fetch.fetch_source(cfg, source, entry)
+
+    assert result.status == "fetched"
+    assert (cfg.root / result.path).is_file()
+    assert result.sha256 != entry["sha256"]
+
+
+def test_fetch_304_insisted_without_cache_raises(cfg, http_server):
+    # Un servidor que responde 304 sin caché no debe reportar éxito.
+    source = _source(url=f"{http_server}/always-304")
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, source, {"etag": '"x"'})
 
 
 def test_fetch_http_conditional(cfg, http_server):
