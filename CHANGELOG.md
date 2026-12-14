@@ -6,6 +6,21 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-14
+
+### Corregido
+
+- Benchmark: nunca borra el directorio indicado con `--workdir` (solo su propio hijo; `--keep` lo reporta).
+- Lock: no se envían validadores ETag/Last-Modified sin archivo local; un 304 sin archivo no se reporta como éxito.
+- Embeddings: un fallo del modelo se traduce a `EmbeddingError` y search/index/benchmark degradan a FTS5 con aviso.
+- Notas: se promueve exactamente el snapshot revisado y el destino se crea en exclusiva (sin symlinks fuera de `references/`).
+- Triage: si falla el ledger, el reporte vuelve al inbox y el reintento completa.
+- Tests de notas: fecha del fixture en UTC (pasan con TZ=UTC+14).
+
+### Cambiado
+
+- CI: el job de compilación ejecuta `pytest -m compile`, de modo que los 8 tests de compilación (6 snippets + 2 de notas) se ejecutan con TeX Live en vez de omitirse.
+
 ## [0.2.1] - 2026-12-14
 
 ### Añadido

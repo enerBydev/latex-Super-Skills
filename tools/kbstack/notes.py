@@ -166,8 +166,17 @@ def compile_snippet(engine: str, code: str, workdir: Path) -> tuple[bool, str]:
     return False, "\n".join(lines[-12:])[-1500:]
 
 
-def review(cfg: config.Config, note: str | Path, engine: str | None = None) -> dict:
-    """Valida una nota sin escribir nada. Devuelve hallazgos y snippets."""
+def review(
+    cfg: config.Config,
+    note: str | Path,
+    engine: str | None = None,
+    text: str | None = None,
+) -> dict:
+    """Valida una nota sin escribir nada. Devuelve hallazgos y snippets.
+
+    Si se pasa 'text' se valida ese snapshot ya leído en vez de releer la
+    nota: así se publica exactamente el contenido que se revisó.
+    """
     findings: list[dict] = []
 
     def add(check: str, severity: str, message: str) -> None:
@@ -190,11 +199,12 @@ def review(cfg: config.Config, note: str | Path, engine: str | None = None) -> d
     if not path.is_file():
         add("note", "error", "la nota no existe")
         return _finish(data)
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        add("note", "error", f"no se puede leer: {exc}")
-        return _finish(data)
+    if text is None:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            add("note", "error", f"no se puede leer: {exc}")
+            return _finish(data)
 
     try:
         meta, body = frontmatter.split_frontmatter(text)
@@ -363,22 +373,44 @@ def promote(
     dry_run: bool = False,
     engine: str | None = None,
 ) -> dict:
-    """Revisa y, solo si todo pasa, escribe la nota en references/."""
-    data = review(cfg, note, engine=engine)
+    """Revisa y, solo si todo pasa, publica en references/ el snapshot revisado."""
+    path = resolve_note(cfg, note)
+    try:
+        snapshot = path.read_text(encoding="utf-8")
+    except OSError:
+        snapshot = None
+    data = review(cfg, note, engine=engine, text=snapshot)
     data["promoted"] = False
     data["dry_run"] = dry_run
     if not data["ok"]:
         return data
+    if snapshot is None:
+        data["findings"].append(
+            {
+                "check": "promote",
+                "severity": "error",
+                "message": "no se pudo retener el contenido revisado",
+            }
+        )
+        return _finish(data)
 
-    path = resolve_note(cfg, note)
     target = cfg.root / "references" / data["target"]
     if dry_run:
         return data
     try:
-        meta, body = frontmatter.split_frontmatter(path.read_text(encoding="utf-8"))
+        meta, body = frontmatter.split_frontmatter(snapshot)
         rendered = _render_reference(meta, body, _relative(cfg, path))
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(rendered, encoding="utf-8")
+        _write_new(target, rendered)
+    except FileExistsError:
+        data["findings"].append(
+            {
+                "check": "promote",
+                "severity": "error",
+                "message": f"ya existe references/{data['target']}: no se sobrescribe",
+            }
+        )
+        return _finish(data)
     except (OSError, frontmatter.FrontmatterError) as exc:
         data["findings"].append(
             {"check": "promote", "severity": "error", "message": f"no se pudo escribir: {exc}"}
@@ -387,6 +419,19 @@ def promote(
     data["promoted"] = True
     data["written"] = target.relative_to(cfg.root).as_posix()
     return data
+
+
+def _write_new(target: Path, text: str) -> None:
+    """Crea el destino en exclusiva: no sobrescribe ni sigue symlinks."""
+    if target.is_symlink():
+        raise OSError(f"{target.name} es un symlink: no se escribe a través de él")
+    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
 
 
 def list_notes(cfg: config.Config) -> dict:

@@ -14,7 +14,8 @@ ENGINE = next(
     (name for name in ("pdflatex", "lualatex", "xelatex", "tectonic") if shutil.which(name)),
     None,
 )
-TODAY = datetime.date.today().isoformat()
+# Fecha del fixture en UTC: en UTC+14 la local puede ir un día por delante (issue #26).
+TODAY = datetime.datetime.now(datetime.UTC).date().isoformat()
 
 GOOD_NOTE = f"""---
 id: ref-14-nuevo
@@ -153,6 +154,58 @@ def test_promote_dry_run_writes_nothing(cfg, project):
     assert not (project / "references" / "14-nuevo.md").exists()
 
 
+def test_promote_publishes_reviewed_snapshot_after_edit(cfg, project, monkeypatch):
+    """Una edición posterior a la revisión no se publica: vale el snapshot revisado."""
+    path = _write_note(project)
+    real_review = notes.review
+
+    def review_then_edit(*args, **kwargs):
+        data = real_review(*args, **kwargs)
+        path.write_text(
+            GOOD_NOTE.replace("Contenido real", "Contenido editado tras revisar"),
+            encoding="utf-8",
+        )
+        return data
+
+    monkeypatch.setattr(notes, "review", review_then_edit)
+    data = notes.promote(cfg, "notes/14-nuevo.md")
+    assert data["ok"] and data["promoted"], data["findings"]
+    text = (project / "references" / "14-nuevo.md").read_text(encoding="utf-8")
+    assert "Contenido real" in text
+    assert "Contenido editado" not in text
+
+
+def test_promote_does_not_overwrite_concurrent_promotion(cfg, project, monkeypatch):
+    """Dos promociones concurrentes: la que llega tarde no pisa el destino."""
+    _write_note(project)
+    target = project / "references" / "14-nuevo.md"
+    real_review = notes.review
+
+    def review_then_competing_write(*args, **kwargs):
+        data = real_review(*args, **kwargs)
+        target.write_text("ganadora\n", encoding="utf-8")
+        return data
+
+    monkeypatch.setattr(notes, "review", review_then_competing_write)
+    data = notes.promote(cfg, "notes/14-nuevo.md")
+    assert not data["ok"] and not data["promoted"]
+    assert any(finding["check"] == "promote" for finding in data["findings"])
+    assert target.read_text(encoding="utf-8") == "ganadora\n"
+
+
+def test_promote_refuses_dangling_symlink_target(cfg, project):
+    """Un symlink colgante no redirige la escritura fuera de references/."""
+    _write_note(project)
+    outside = project / "fuera-de-references.md"
+    target = project / "references" / "14-nuevo.md"
+    target.symlink_to(outside)
+    assert target.is_symlink() and not target.exists()
+
+    data = notes.promote(cfg, "notes/14-nuevo.md")
+    assert not data["ok"] and not data["promoted"]
+    assert not outside.exists()
+
+
 def test_extract_snippets_only_latex():
     text = (
         "# x\n\n"
@@ -210,6 +263,36 @@ def test_list_notes_reports_status_and_promotion(cfg, project):
     assert by_note["notes/14-nuevo.md"]["status"] == "reviewed"
     assert by_note["notes/14-nuevo.md"]["promoted"] is False
     assert by_note["notes/rota.md"]["status"] == "invalid"
+
+
+def test_today_fixture_is_utc(monkeypatch):
+    """La fecha del fixture sale del reloj UTC, no de la fecha local (issue #26)."""
+    import importlib
+    import sys
+
+    real_datetime = datetime.datetime
+    real_date = datetime.date
+
+    class LocalAheadDatetime(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            instant = real_datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
+            return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
+
+    class LocalAheadDate(real_date):
+        @classmethod
+        def today(cls):
+            # 2026-12-14T12:00Z ya es 2026-12-15 en UTC+14.
+            return real_date(2026, 12, 15)
+
+    monkeypatch.setattr(datetime, "datetime", LocalAheadDatetime)
+    monkeypatch.setattr(datetime, "date", LocalAheadDate)
+    try:
+        module = importlib.reload(sys.modules[__name__])
+        assert module.TODAY == "2026-12-14"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(sys.modules[__name__])
 
 
 def test_notes_cli(cli, project):

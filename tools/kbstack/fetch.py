@@ -89,6 +89,20 @@ def _http_get(url: str, headers: dict, timeout: int, max_bytes: int):
         raise FetchError(f"no se pudo descargar {url}: {exc.reason}") from exc
 
 
+def _cached_file(cfg: config.Config, entry: dict) -> Path | None:
+    """Archivo ya descargado según el lock; None si no hay caché local.
+
+    Un lock distribuido puede traer ETag/Last-Modified sin el corpus: en un
+    clon limpio no existe el archivo. Sin caché local no se envían
+    condicionales, porque un 304 no crearía el archivo.
+    """
+    raw = entry.get("path")
+    if not raw:
+        return None
+    path = cfg.root / raw
+    return path if path.is_file() else None
+
+
 def texmf_doc_root() -> Path | None:
     """Resuelve TEXMFDOCDIR: env, o kpsewhich si TeX Live está instalado."""
     env = os.environ.get("TEXMFDOCDIR")
@@ -181,16 +195,23 @@ def fetch_source(
         data = source_path.read_bytes()
         status, headers = 200, {}
     else:
-        headers = {
-            "User-Agent": cfg.sync_config.get("user_agent", "latex-Super-Skills"),
-        }
-        if entry.get("etag"):
-            headers["If-None-Match"] = entry["etag"]
-        if entry.get("last_modified"):
-            headers["If-Modified-Since"] = entry["last_modified"]
+        user_agent = cfg.sync_config.get("user_agent", "latex-Super-Skills")
+        headers = {"User-Agent": user_agent}
+        if _cached_file(cfg, entry) is not None:
+            if entry.get("etag"):
+                headers["If-None-Match"] = entry["etag"]
+            if entry.get("last_modified"):
+                headers["If-Modified-Since"] = entry["last_modified"]
         status, data, headers = _http_get(src.url, headers, timeout, max_bytes)
+        if status == 304 and _cached_file(cfg, entry) is None:
+            # Servidor que responde 304 sin caché: reintenta sin condicionales.
+            status, data, headers = _http_get(
+                src.url, {"User-Agent": user_agent}, timeout, max_bytes
+            )
 
     if status == 304:
+        if _cached_file(cfg, entry) is None:
+            raise FetchError(f"HTTP 304 sin archivo local en caché: {src.url}")
         updated = dict(entry)
         updated.update(
             {

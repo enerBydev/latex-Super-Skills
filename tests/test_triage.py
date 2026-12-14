@@ -381,6 +381,27 @@ def test_resolve_collision_keeps_both_reports(cfg, project):
     assert (project / "inbox" / "processed" / "dup.md").is_file()
 
 
+def test_resolve_restores_report_when_ledger_is_read_only(cfg, project):
+    path = write_report(project)
+    ledger = triage.ledger_path(cfg)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text("", encoding="utf-8")
+    ledger.chmod(0o444)
+    try:
+        with pytest.raises(PermissionError):
+            triage.resolve(cfg, path.name, "discard", note="duplicado")
+    finally:
+        ledger.chmod(0o644)
+
+    assert path.is_file()
+    assert [report.name for report in triage.pending(cfg)] == [path.name]
+    assert not (project / "inbox" / "processed" / path.name).exists()
+    assert triage.read_ledger(cfg) == []
+
+    entry = triage.resolve(cfg, path.name, "discard", note="duplicado")
+    assert triage.read_ledger(cfg) == [entry]
+
+
 def test_cli_triage_human_list_and_report(cli, project, tmp_path):
     assert "Inbox vacío." in cli(project, "triage", "list").stdout
 

@@ -164,6 +164,18 @@ def test_cli_search_hybrid_degrades_on_schema_v1(project, cfg, indexed, monkeypa
     assert "schema v1" in captured.err
 
 
+def test_cli_search_hybrid_degrades_on_model_value_error(project, indexed, monkeypatch, capsys):
+    _set_embeddings(project, 'enabled = true\nbackend = "value-error"\n')
+    monkeypatch.setitem(embeddings.BACKENDS, "value-error", ValueErrorBackend)
+    assert cli.main(["search", "tabularray", "--hybrid", "--json"]) == 0
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)
+    assert data["mode"] == "fts"
+    assert data["results"]
+    assert "se usa FTS5" in captured.err
+    assert "no se pudo cargar el modelo" in captured.err
+
+
 def test_hybrid_search_finds_semantic_match(cfg, indexed):
     conn = store.connect(cfg)
     try:
@@ -203,6 +215,16 @@ def test_index_degrades_without_backend(cfg, indexed, monkeypatch):
     assert counts["documents"] == 2
     assert counts["warnings"]
     assert "inexistente" in counts["warnings"][0]
+    assert "embeddings" not in counts
+
+
+def test_index_degrades_on_model_value_error(cfg, indexed, monkeypatch):
+    monkeypatch.setitem(cfg.data, "embeddings", {"enabled": True, "backend": "value-error"})
+    monkeypatch.setitem(embeddings.BACKENDS, "value-error", ValueErrorBackend)
+    counts = index.build_index(cfg, force=True, with_embeddings=True)
+    assert counts["documents"] == 2
+    assert counts["warnings"]
+    assert "no se pudo cargar el modelo" in counts["warnings"][0]
     assert "embeddings" not in counts
 
 
@@ -262,6 +284,19 @@ def test_cli_benchmark_without_backend(cli, project):
     assert data["fts"]["status"] == "ok"
 
 
+def test_benchmark_degrades_on_model_value_error(cfg, indexed, monkeypatch):
+    monkeypatch.setitem(cfg.data, "embeddings", {"enabled": True, "backend": "value-error"})
+    monkeypatch.setitem(embeddings.BACKENDS, "value-error", ValueErrorBackend)
+    conn = store.connect(cfg)
+    try:
+        data = embeddings.benchmark(cfg, conn, k=5)
+    finally:
+        conn.close()
+    assert data["hybrid"] is None
+    assert "no se pudo cargar el modelo" in data["warning"]
+    assert data["fts"]["status"] == "ok"
+
+
 def test_benchmark_with_toy_backend(cfg, indexed):
     conn = store.connect(cfg)
     try:
@@ -290,6 +325,17 @@ class ToyBackend2(ToyBackend):
 class BrokenBackend(ToyBackend):
     def encode(self, texts: list[str]) -> list[list[float]]:
         return []
+
+
+class ValueErrorBackend:
+    """Backend falso cuyo modelo no carga: imita el ValueError de FastEmbed."""
+
+    name = "value-error"
+    model = "roto"
+    dim = 1
+
+    def __init__(self, model: str) -> None:
+        raise ValueError(f"modelo no disponible: {model}")
 
 
 def test_normalize_zero_vector():
@@ -361,6 +407,16 @@ def test_load_backend_passes_model_override(monkeypatch):
 
     assert embeddings.load_backend(embeddings.Settings(backend="fake", model="m1")).model == "m1"
     assert embeddings.load_backend(embeddings.Settings(backend="fake"), model="m2").model == "m2"
+
+
+def test_load_backend_wraps_model_value_error(monkeypatch):
+    monkeypatch.setitem(embeddings.BACKENDS, "value-error", ValueErrorBackend)
+
+    with pytest.raises(embeddings.EmbeddingError, match="no se pudo cargar el modelo") as info:
+        embeddings.load_backend(embeddings.Settings(backend="value-error", model="no-existe"))
+
+    assert isinstance(info.value.__cause__, ValueError)
+    assert "no-existe" in str(info.value)
 
 
 def test_backend_status_reports_installed_detail(cfg, monkeypatch):
