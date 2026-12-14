@@ -40,6 +40,15 @@ jobs:
       - name: Install test tooling
         run: python3 -m pip install --upgrade pip pytest coverage
 
+      # TeX Live también aquí: así los tests marcados 'compile' (snippets y
+      # notas) se ejecutan en la matriz en vez de omitirse por entorno.
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended lmodern
+
       - name: Compile checks
         run: python3 -m compileall -q tools scripts tests
 
