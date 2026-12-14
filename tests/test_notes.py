@@ -154,6 +154,58 @@ def test_promote_dry_run_writes_nothing(cfg, project):
     assert not (project / "references" / "14-nuevo.md").exists()
 
 
+def test_promote_publishes_reviewed_snapshot_after_edit(cfg, project, monkeypatch):
+    """Una edición posterior a la revisión no se publica: vale el snapshot revisado."""
+    path = _write_note(project)
+    real_review = notes.review
+
+    def review_then_edit(*args, **kwargs):
+        data = real_review(*args, **kwargs)
+        path.write_text(
+            GOOD_NOTE.replace("Contenido real", "Contenido editado tras revisar"),
+            encoding="utf-8",
+        )
+        return data
+
+    monkeypatch.setattr(notes, "review", review_then_edit)
+    data = notes.promote(cfg, "notes/14-nuevo.md")
+    assert data["ok"] and data["promoted"], data["findings"]
+    text = (project / "references" / "14-nuevo.md").read_text(encoding="utf-8")
+    assert "Contenido real" in text
+    assert "Contenido editado" not in text
+
+
+def test_promote_does_not_overwrite_concurrent_promotion(cfg, project, monkeypatch):
+    """Dos promociones concurrentes: la que llega tarde no pisa el destino."""
+    _write_note(project)
+    target = project / "references" / "14-nuevo.md"
+    real_review = notes.review
+
+    def review_then_competing_write(*args, **kwargs):
+        data = real_review(*args, **kwargs)
+        target.write_text("ganadora\n", encoding="utf-8")
+        return data
+
+    monkeypatch.setattr(notes, "review", review_then_competing_write)
+    data = notes.promote(cfg, "notes/14-nuevo.md")
+    assert not data["ok"] and not data["promoted"]
+    assert any(finding["check"] == "promote" for finding in data["findings"])
+    assert target.read_text(encoding="utf-8") == "ganadora\n"
+
+
+def test_promote_refuses_dangling_symlink_target(cfg, project):
+    """Un symlink colgante no redirige la escritura fuera de references/."""
+    _write_note(project)
+    outside = project / "fuera-de-references.md"
+    target = project / "references" / "14-nuevo.md"
+    target.symlink_to(outside)
+    assert target.is_symlink() and not target.exists()
+
+    data = notes.promote(cfg, "notes/14-nuevo.md")
+    assert not data["ok"] and not data["promoted"]
+    assert not outside.exists()
+
+
 def test_extract_snippets_only_latex():
     text = (
         "# x\n\n"
