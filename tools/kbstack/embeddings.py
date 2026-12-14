@@ -131,7 +131,14 @@ def load_backend(source: config.Config | Settings, model: str | None = None) -> 
             f"backend de embeddings desconocido: {settings.backend!r} "
             f"(disponibles: {', '.join(sorted(BACKENDS))})"
         )
-    return factory(model or settings.model)
+    chosen = model or settings.model
+    try:
+        return factory(chosen)
+    except ValueError as exc:
+        raise EmbeddingError(
+            f"no se pudo cargar el modelo {chosen!r} del backend "
+            f"{settings.backend!r}: {exc}"
+        ) from exc
 
 
 def backend_status(cfg: config.Config) -> dict:
