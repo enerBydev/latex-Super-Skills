@@ -613,5 +613,10 @@ def resolve(
         "archived": destination.relative_to(cfg.root).as_posix(),
         **extra,
     }
-    _append_ledger(cfg, entry)
+    try:
+        _append_ledger(cfg, entry)
+    except OSError:
+        # Sin ledger no hay cierre: el reporte vuelve al inbox para reintentar.
+        destination.rename(path)
+        raise
     return entry
