@@ -263,17 +263,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--docs-root", default=None, help="raíz texmf-dist/doc (por defecto TEXMFDOCDIR)")
     parser.add_argument("--limits", default=DEFAULT_LIMITS, help=f"lista de casos ({DEFAULT_LIMITS})")
     parser.add_argument("--repeat", type=int, default=1, help="repeticiones por caso (mediana de tiempos)")
-    parser.add_argument("--workdir", default=None, help="directorio de trabajo (por defecto temporal)")
+    parser.add_argument(
+        "--workdir", default=None, help="directorio padre del espacio de trabajo (por defecto temporal)"
+    )
     parser.add_argument("--json-out", default=None, help="escribe el reporte JSON completo aquí")
-    parser.add_argument("--keep", action="store_true", help="conserva los proyectos temporales de cada caso")
+    parser.add_argument(
+        "--keep", action="store_true", help="conserva los proyectos de cada caso e indica dónde"
+    )
     args = parser.parse_args(argv)
 
     docs_root = resolve_docs_root(args.docs_root)
     files = supported_files(docs_root)
-    workdir = Path(args.workdir).resolve() if args.workdir else Path(
-        tempfile.mkdtemp(prefix="latexkb-bench-")
-    )
-    workdir.mkdir(parents=True, exist_ok=True)
+    parent = Path(args.workdir).resolve() if args.workdir else None
+    if parent is not None:
+        parent.mkdir(parents=True, exist_ok=True)
+    workdir = Path(tempfile.mkdtemp(prefix="latexkb-bench-", dir=parent))
     report = {
         "generated_at": iso_now(),
         "docs_root": str(docs_root),
@@ -298,7 +302,9 @@ def main(argv: list[str] | None = None) -> int:
                 run_case(case, docs_root, workdir, max(1, args.repeat), args.keep)
             )
     finally:
-        if not args.keep:
+        if args.keep:
+            print(f"benchmark_index: proyectos conservados en {workdir}", file=sys.stderr)
+        else:
             shutil.rmtree(workdir, ignore_errors=True)
     output = markdown(report)
     print(output)
