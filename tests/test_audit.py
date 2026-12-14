@@ -97,6 +97,11 @@ def test_graph_unknown_dependency(cfg):
     assert any("no-existe" in item["message"] for item in _findings(result, "graph"))
 
 
+def test_repo_files_ignores_git_file_in_project(cfg):
+    (cfg.root / ".git").write_text("gitdir: /tmp/worktree\n", encoding="utf-8")
+    assert ".git" not in audit.repo_files(cfg.root)
+
+
 def test_skip_manifest(cfg):
     (cfg.root / "docs" / "public" / "FILE-MANIFEST.md").unlink()
     result = audit.run(cfg, skip_manifest=True)

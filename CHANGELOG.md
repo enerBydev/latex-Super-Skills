@@ -6,6 +6,25 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
+### Añadido
+
+- Empaquetado reproducible de release (`latexkb package`): tarball determinista,
+  manifiesto embebido, SHA256 y verificación en consumidor limpio (IF-004).
+- Reporte de cobertura regenerado desde la medición real.
+
+### Corregido
+
+- `eval`: recall y MRR se calculan solo sobre casos evaluables (una lista que
+  terminaba en caso no evaluable anulaba la métrica).
+- `audit`: el manifiesto se construye desde `git ls-files` y ya no incluye
+  artefactos locales como `.coverage`.
+- Contador de referencias del README (18) y cifras de cobertura documentadas.
+- Lint y tipos de los módulos integrados (ruff/mypy limpios) y `lmodern` en el
+  entorno TeX de CI.
+- Tipos y estilo del módulo de empaquetado tras su integración.
+
 ## [0.2.0] - 2026-12-13
 
 ### Añadido
@@ -39,6 +58,9 @@ versionado [SemVer](https://semver.org/lang/es/).
   se agrupan como `unknown`/`unmeasured`.
 - Glosario compartido `references/17-glosario.md` con IDs estables
   (`tex:pkg:`, `tex:concept:`, `tex:err:`) y test de validación.
+- Empaquetado reproducible de release (`latexkb package`): tarball con
+  manifiesto embebido, SHA256, verificación y doble build para detectar
+  diferencias byte a byte.
 - GitFlow operativo con ramas `main`, `develop` y `staging`.
 - Política de PRs como código testeable (`kbstack.policy`): topología de ramas y
   títulos Conventional Commits.

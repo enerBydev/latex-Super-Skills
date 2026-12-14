@@ -5,7 +5,7 @@ Super Skill de LaTeX universal, viva y auto-actualizable para agentes de IA
 Cloud), con una base de conocimiento local-first y un pipeline de verificación
 ejecutable: **Monitorear · Medir · Trazar · Observar · Testear**.
 
-> Estado: **v0.1.0 (MVP)**. Router + 6 skills de dominio, 14 referencias,
+> Estado: **v0.2.0**. Router + 9 skills de dominio, 18 referencias,
 > CLI `latexkb` sin dependencias, índice FTS5, servidor MCP y CI completo.
 
 [![CI](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml/badge.svg)](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml)
@@ -33,7 +33,10 @@ lint de workflows. Detalle: [`docs/public/branching.md`](https://github.com/ener
 | `skills/latex-bib` | biblatex/biber, estilos, exportadores, citas |
 | `skills/latex-graphics` | TikZ, pgfplots, PSTricks, Asymptote, figuras |
 | `skills/latex-debug` | Logs, errores, overfull/underfull, fuentes, biber |
-| `references/` | 14 dominios destilados con procedencia, licencia y fecha |
+| `skills/latex-beamer` | Presentaciones, overlays, temas |
+| `skills/latex-thesis` | Tesis: preliminares, capítulos, defensa |
+| `skills/latex-paper` | Artículos, envío, revisión, camera-ready |
+| `references/` | 18 dominios destilados con procedencia, licencia y fecha |
 | `tools/kb.py` | CLI: validate, sync, index, search, get, cite, status, metrics, trace, usage, doctor, audit, eval, report, pipeline |
 | `tools/mcp_server.py` | MCP stdio: tools (`kb_search`, `kb_get`, `kb_status`, `kb_cite`), resources (`kb://status`, `kb://sources`, `kb://documents`) y prompts (`kb_answer`, `kb_explain`, `kb_troubleshoot`, `kb_compare`, `kb_cite`) |
 | `adapters/` | Puntos de entrada por agente |
@@ -132,11 +135,33 @@ bash scripts/install.sh --list
 Targets: `claude`, `opencode`, `codex`, `gemini`, `cursor`, `copilot`.
 El instalador es idempotente: hace backup de lo previo y no duplica enlaces.
 
+## Empaquetado de release
+
+`make package` construye un tarball reproducible en `dist/` (nombre y versión
+desde `MANIFEST.toml` y `VERSION`), escribe su SHA256 y falla si dos builds
+consecutivos no coinciden byte a byte.
+
+```bash
+make package
+sha256sum -c dist/latex-super-skills-0.1.0.tar.gz.sha256
+tar -xzf dist/latex-super-skills-0.1.0.tar.gz
+cd latex-super-skills-0.1.0
+bash scripts/install.sh --target claude --dest "$HOME"
+```
+
+El tarball no incluye `corpus/`, `index/`, `reports/`, `.kb/`, `dist/`, `.git`
+ni los submódulos `docs/public` y `docs/internal`: sus URLs quedan documentadas
+en el manifiesto embebido `RELEASE-MANIFEST.json`. Para la documentación,
+inicializa los submódulos desde un clon (`git submodule update --init`) o
+clónalos dentro de `docs/`. La fecha de los miembros se fija con
+`SOURCE_DATE_EPOCH` (por defecto 0), de modo que dos builds del mismo árbol
+producen el mismo SHA256.
+
 ## Estructura
 
 ```text
 SKILL.md              router
-skills/               6 skills de dominio
+skills/               9 skills de dominio
 references/           conocimiento destilado + INDEX.md
 sources/              registry.toml + sources.lock.json
 tools/                CLI latexkb + servidor MCP
