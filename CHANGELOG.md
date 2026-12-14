@@ -39,6 +39,9 @@ versionado [SemVer](https://semver.org/lang/es/).
   se agrupan como `unknown`/`unmeasured`.
 - Glosario compartido `references/17-glosario.md` con IDs estables
   (`tex:pkg:`, `tex:concept:`, `tex:err:`) y test de validación.
+- Empaquetado reproducible de release (`latexkb package`): tarball con
+  manifiesto embebido, SHA256, verificación y doble build para detectar
+  diferencias byte a byte.
 - GitFlow operativo con ramas `main`, `develop` y `staging`.
 - Política de PRs como código testeable (`kbstack.policy`): topología de ramas y
   títulos Conventional Commits.

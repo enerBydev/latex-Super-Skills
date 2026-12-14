@@ -1,6 +1,7 @@
 PY ?= python3
 
 .PHONY: help test coverage validate pipeline install audit metrics status clean compile
+.PHONY: help test validate pipeline install audit metrics status clean compile package
 
 help:
 	@echo "make test      - suite pytest"
@@ -14,6 +15,7 @@ help:
 	@echo "make pipeline  - los cinco pilares de punta a punta"
 	@echo "make install   - instala en los agentes detectados"
 	@echo "make metrics   - snapshot de métricas"
+	@echo "make package   - tarball reproducible en dist/ (doble build)"
 
 test:
 	$(PY) -m pytest
@@ -41,6 +43,9 @@ audit:
 
 metrics:
 	$(PY) tools/kb.py metrics
+
+package:
+	$(PY) tools/kb.py package --check
 
 status:
 	$(PY) tools/kb.py status

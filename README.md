@@ -135,6 +135,28 @@ bash scripts/install.sh --list
 Targets: `claude`, `opencode`, `codex`, `gemini`, `cursor`, `copilot`.
 El instalador es idempotente: hace backup de lo previo y no duplica enlaces.
 
+## Empaquetado de release
+
+`make package` construye un tarball reproducible en `dist/` (nombre y versión
+desde `MANIFEST.toml` y `VERSION`), escribe su SHA256 y falla si dos builds
+consecutivos no coinciden byte a byte.
+
+```bash
+make package
+sha256sum -c dist/latex-super-skills-0.1.0.tar.gz.sha256
+tar -xzf dist/latex-super-skills-0.1.0.tar.gz
+cd latex-super-skills-0.1.0
+bash scripts/install.sh --target claude --dest "$HOME"
+```
+
+El tarball no incluye `corpus/`, `index/`, `reports/`, `.kb/`, `dist/`, `.git`
+ni los submódulos `docs/public` y `docs/internal`: sus URLs quedan documentadas
+en el manifiesto embebido `RELEASE-MANIFEST.json`. Para la documentación,
+inicializa los submódulos desde un clon (`git submodule update --init`) o
+clónalos dentro de `docs/`. La fecha de los miembros se fija con
+`SOURCE_DATE_EPOCH` (por defecto 0), de modo que dos builds del mismo árbol
+producen el mismo SHA256.
+
 ## Estructura
 
 ```text

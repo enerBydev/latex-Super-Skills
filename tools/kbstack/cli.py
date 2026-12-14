@@ -25,6 +25,7 @@ from . import (
     metrics,
     notes,
     registry,
+    release,
     search,
     store,
     trace,
@@ -189,6 +190,15 @@ def _human_benchmark(data: dict) -> None:
         )
     if data.get("warning"):
         print(f"Aviso: {data['warning']}")
+def _human_package(data: dict) -> None:
+    print(f"tarball:  {data['tarball']}")
+    print(f"sha256:   {data['sha256']}")
+    print(f"archivos: {data['files']}")
+    if "reproducible" in data:
+        print(f"reproducible: {data['reproducible']}")
+    if "verified" in data:
+        print(f"verificado: {data['verified']}")
+    print("OK" if data["ok"] else "FALLÓ")
 
 
 def _human_eval(data: dict) -> None:
@@ -860,6 +870,24 @@ def cmd_pipeline(cfg, args, _trace) -> int:
     return 0 if ok else 1
 
 
+def cmd_package(cfg, args, _trace) -> int:
+    if args.verify:
+        data = release.verify(args.verify, dest=args.extract)
+    else:
+        package = release.build(cfg, out_dir=args.out, epoch=args.epoch)
+        data = package.as_dict()
+        if args.check:
+            again = release.build(cfg, out_dir=args.out, epoch=args.epoch)
+            data["reproducible"] = package.sha256 == again.sha256
+            if not data["reproducible"]:
+                data["ok"] = False
+        verified = release.verify(package.path, dest=args.extract)
+        data["verified"] = verified["ok"]
+        data["ok"] = data["ok"] and verified["ok"]
+    _emit(data, args.json, _human_package)
+    return 0 if data["ok"] else 1
+
+
 def cmd_version(cfg, args, _trace) -> int:
     data = {"name": "latexkb", "version": __version__, "project_version": cfg.version}
     _emit(data, args.json, lambda d: print(f"latexkb {d['version']} (proyecto {d['project_version']})"))
@@ -889,6 +917,7 @@ HANDLERS = {
     "notes": cmd_notes,
     "pipeline": cmd_pipeline,
     "benchmark": cmd_benchmark,
+    "package": cmd_package,
     "version": cmd_version,
 }
 
@@ -997,6 +1026,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--skip-manifest", action="store_true")
     p = sub.add_parser("benchmark", parents=[common], help="compara FTS5 vs híbrido (recall, MRR, latencia)")
     p.add_argument("--k", type=int, default=None)
+    p = sub.add_parser("package", parents=[common], help="empaqueta un release reproducible (tarball + SHA256)")
+    p.add_argument("--out", default=None, help="directorio de salida (por defecto: dist/)")
+    p.add_argument("--check", action="store_true", help="construye dos veces y exige el mismo SHA256")
+    p.add_argument("--verify", default=None, metavar="TARBALL", help="verifica un tarball existente")
+    p.add_argument("--extract", default=None, metavar="DIR", help="extrae en DIR para probar el consumidor")
+    p.add_argument("--epoch", type=int, default=None, help="fecha fija (por defecto SOURCE_DATE_EPOCH o 0)")
     sub.add_parser("version", parents=[common], help="versión de latexkb y del proyecto")
     return parser
 
@@ -1023,6 +1058,7 @@ def main(argv: list[str] | None = None) -> int:
             search.SearchError,
             evals.EvalError,
             fetch.FetchError,
+            release.ReleaseError,
             store.StoreError,
             triage.TriageError,
         ) as exc:
