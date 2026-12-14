@@ -4,7 +4,7 @@
 
 [pack]
 name = "latex-super-skills"
-version = "0.2.1"
+version = "0.2.2"
 entrypoint = "SKILL.md"
 license = "MIT (código) / CC-BY-4.0 (contenido)"
 knowledge = ["references", "sources/registry.toml"]
