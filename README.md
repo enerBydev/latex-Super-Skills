@@ -5,7 +5,7 @@ Super Skill de LaTeX universal, viva y auto-actualizable para agentes de IA
 Cloud), con una base de conocimiento local-first y un pipeline de verificación
 ejecutable: **Monitorear · Medir · Trazar · Observar · Testear**.
 
-> Estado: **v0.2.0**. Router + 9 skills de dominio, 17 referencias,
+> Estado: **v0.2.0**. Router + 9 skills de dominio, 18 referencias,
 > CLI `latexkb` sin dependencias, índice FTS5, servidor MCP y CI completo.
 
 [![CI](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml/badge.svg)](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml)
@@ -36,7 +36,7 @@ lint de workflows. Detalle: [`docs/public/branching.md`](https://github.com/ener
 | `skills/latex-beamer` | Presentaciones, overlays, temas |
 | `skills/latex-thesis` | Tesis: preliminares, capítulos, defensa |
 | `skills/latex-paper` | Artículos, envío, revisión, camera-ready |
-| `references/` | 17 dominios destilados con procedencia, licencia y fecha |
+| `references/` | 18 dominios destilados con procedencia, licencia y fecha |
 | `tools/kb.py` | CLI: validate, sync, index, search, get, cite, status, metrics, trace, usage, doctor, audit, eval, report, pipeline |
 | `tools/mcp_server.py` | MCP stdio: tools (`kb_search`, `kb_get`, `kb_status`, `kb_cite`), resources (`kb://status`, `kb://sources`, `kb://documents`) y prompts (`kb_answer`, `kb_explain`, `kb_troubleshoot`, `kb_compare`, `kb_cite`) |
 | `adapters/` | Puntos de entrada por agente |
