@@ -38,7 +38,18 @@ jobs:
           python-version: ${{ matrix.python }}
 
       - name: Install test tooling
-        run: python3 -m pip install --upgrade pip pytest coverage
+        run: python3 -m pip install --upgrade pip pytest coverage pillow
+
+      # TeX Live también aquí: así los tests marcados 'compile' (snippets y
+      # notas) se ejecutan en la matriz en vez de omitirse por entorno.
+      # tesseract/poppler/fuentes: el test OCR real tampoco se omite.
+      - name: Install TeX Live and OCR tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended lmodern tesseract-ocr poppler-utils \
+            fonts-dejavu-core
 
       - name: Compile checks
         run: python3 -m compileall -q tools scripts tests

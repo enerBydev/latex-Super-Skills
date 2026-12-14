@@ -6,6 +6,16 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-14
+
+### Cambiado
+
+- CI: TeX Live y herramientas OCR (tesseract, poppler, fuentes) en la matriz de
+  tests; los 8 tests de compilación y el test OCR real se ejecutan en todas las
+  versiones de Python (371 passed, 0 skipped).
+- El job de compilación ejecuta `pytest -m compile` en vez de compilar los
+  snippets a mano, de modo que los mismos tests cuentan en ambos jobs.
+
 ## [0.2.2] - 2026-12-14
 
 ### Corregido
