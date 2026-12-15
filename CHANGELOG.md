@@ -6,6 +6,15 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Corregido
+
+- Router y adapters: los módulos de dominio se leen como archivos
+  (`skills/<nombre>/SKILL.md`); solo `latex-super-skills` se registra como
+  skill. Se prohíbe invocar la herramienta de skills con los módulos y se fija
+  el uso del CLI `tools/kb.py` antes de leer referencias (F-01, prueba de
+  campo con agentes reales).
+- Ruta rota en `adapters/CLAUDE.md` (`08-clases-plantillas.md`).
+
 ## [0.2.3] - 2026-12-14
 
 ### Cambiado
