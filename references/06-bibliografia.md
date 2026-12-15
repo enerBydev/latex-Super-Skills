@@ -64,12 +64,12 @@ latexmk -pdf doc
   address   = {Reading, MA}
 }
 
-@article{lamport1994,
-  author  = {Lamport, Leslie},
-  title   = {LaTeX: A Document Preparation System},
-  journal = {Addison-Wesley},
-  year    = {1994},
-  doi     = {10.0000/example}
+@book{lamport1994,
+  author    = {Lamport, Leslie},
+  title     = {LaTeX: A Document Preparation System},
+  publisher = {Addison-Wesley},
+  year      = {1994},
+  address   = {Reading, MA}
 }
 
 @online{latexproject,

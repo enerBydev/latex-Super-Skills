@@ -106,8 +106,10 @@ preámbulo. Si no hay plantilla, elige `book` (estándar), `memoir` o
 ## PDF/A y depósito
 
 - Repositorios institucionales piden a menudo PDF/A-1b o 2b.
-- `pdfx` (pdfLaTeX) o `\DocumentMetadata{...}` moderno + `hyperref`.
-- Verifica con `veraPDF` o `qpdf --check`; fuentes embebidas e idioma.
+- `pdfx` (pdfLaTeX) o `pdfstandard` en `\DocumentMetadata{...}` + `hyperref`.
+- Declarar PDF/A no garantiza conformidad: valida el PDF final con veraPDF.
+- `qpdf --check` solo revisa integridad; `pdffonts`/`pdfinfo`, fuentes y
+  metadatos.
 - Metadatos: título, autor, palabras clave, idioma.
 - Genera una copia limpia sin marcas de borrador ni comentarios.
 

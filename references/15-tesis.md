@@ -119,9 +119,13 @@ tesis/
 ## PDF/A y depósito
 
 - Muchos repositorios piden PDF/A-1b o 2b.
-- `pdfx` (pdfLaTeX) o `\DocumentMetadata{...}` + `hyperref` en LaTeX moderno.
-- Verifica con `veraPDF` o `qpdf --check`: fuentes embebidas, sin transparencias
-  prohibidas, metadatos e idioma.
+- Genera PDF/A con `pdfx` (pdfLaTeX) o `pdfstandard` en
+  `\DocumentMetadata{...}` + `hyperref` (LaTeX moderno).
+- Declararlo no garantiza la conformidad: verifica siempre el PDF final.
+- Conformidad PDF/A: `verapdf` (veraPDF); en Windows, PAC.
+- Integridad del PDF: `qpdf --check doc.pdf` (no valida PDF/A).
+- Fuentes embebidas y metadatos: `pdffonts doc.pdf` y `pdfinfo doc.pdf`.
+- Revisa transparencias prohibidas e idioma declarado.
 - Rellena título, autor, palabras clave y asunto.
 - Genera una copia limpia: sin comentarios, marcas de borrador ni `\todo`.
 
