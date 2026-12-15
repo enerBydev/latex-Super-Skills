@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 
+from kbstack import config as kbconfig
+from kbstack import store
+
 
 def _json(proc):
     assert proc.returncode == 0, proc.stderr
@@ -62,6 +65,36 @@ def test_get_and_cite_reference_without_index(cli, project):
     assert citation["license"] == "CC-BY-4.0"
     assert citation["last_verified"] == "2026-12-10"
     assert citation["source"] == "bundled"
+
+
+def test_search_compound_terms_splits_like_text(cli, project):
+    reference = project / "references" / "00-fixture.md"
+    reference.write_text(
+        reference.read_text(encoding="utf-8")
+        + "\n## Compuestos\n\nUsa tikz-cd, biblatex-apa y overfull-error.\n",
+        encoding="utf-8",
+    )
+
+    for query in ("tikz-cd", "biblatex-apa", "overfull-error"):
+        data = _json(cli(project, "search", query, "--json"))
+        assert data["results"], query
+        assert any(row["doc_id"] == "ref-00-fixture" for row in data["results"])
+
+    dotted = _json(cli(project, "search", "INDEX.md", "--json"))
+    assert dotted["results"]
+
+
+def test_empty_index_falls_back_to_bundled(cli, project):
+    conn = store.connect(kbconfig.load(project))
+    conn.close()
+
+    data = _json(cli(project, "search", "tabularray", "--json"))
+    assert data["mode"] == "bundled"
+    assert data["source"] == "bundled"
+    assert data["results"]
+
+    bundle = _json(cli(project, "get", "ref-00-fixture", "--json"))
+    assert bundle["source"] == "bundled"
 
 
 def test_get_reference_by_filename_alias_without_index(cli, project):

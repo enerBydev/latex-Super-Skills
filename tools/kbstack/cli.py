@@ -61,10 +61,27 @@ def _require_index(cfg: config.Config):
     return store.connect_readonly(cfg)
 
 
-def _missing_document(cfg: config.Config, doc_id: str) -> None:
+def _open_index(cfg: config.Config):
+    """Abre el índice solo si existe y tiene documentos; si no, devuelve None.
+
+    Un índice recién creado (por ejemplo, `index` antes de cualquier `sync`)
+    está vacío y no debe impedir el fallback a las referencias incluidas.
+    """
+    if not cfg.index_path.is_file():
+        return None
+    conn = store.connect_readonly(cfg)
+    if conn is None:
+        return None
+    if not store.has_documents(conn):
+        conn.close()
+        return None
+    return conn
+
+
+def _missing_document(doc_id: str, *, had_index: bool) -> None:
     """Error de documento ausente, sin ocultar que además falta el índice."""
     message = f"latexkb: documento no indexado: {doc_id}"
-    if not cfg.index_path.is_file():
+    if not had_index:
         message += " (no hay índice; tampoco es una referencia incluida)"
     print(message, file=sys.stderr)
 
@@ -505,9 +522,7 @@ def _search_bundled(cfg, args, _trace) -> int:
 
 
 def cmd_search(cfg, args, _trace) -> int:
-    if not cfg.index_path.is_file():
-        return _search_bundled(cfg, args, _trace)
-    conn = store.connect_readonly(cfg)
+    conn = _open_index(cfg)
     if conn is None:
         return _search_bundled(cfg, args, _trace)
     hybrid = bool(args.hybrid or embeddings.Settings.from_config(cfg).search == "hybrid")
@@ -567,7 +582,8 @@ def cmd_search(cfg, args, _trace) -> int:
 
 def cmd_get(cfg, args, _trace) -> int:
     bundle = None
-    conn = store.connect_readonly(cfg) if cfg.index_path.is_file() else None
+    conn = _open_index(cfg)
+    had_index = conn is not None
     if conn is not None:
         try:
             bundle = search.document_bundle(
@@ -579,7 +595,7 @@ def cmd_get(cfg, args, _trace) -> int:
         bundle = bundled.document(cfg, args.doc_id, section=args.section, limit=args.limit)
     if bundle is None:
         _trace.extra.update({"documents": 0, "chunks": 0})
-        _missing_document(cfg, args.doc_id)
+        _missing_document(args.doc_id, had_index=had_index)
         return 1
     _trace.extra.update({"documents": 1, "chunks": len(bundle["chunks"])})
     _emit(bundle, args.json, _human_get_bundle)
@@ -588,7 +604,8 @@ def cmd_get(cfg, args, _trace) -> int:
 
 def cmd_cite(cfg, args, _trace) -> int:
     data = None
-    conn = store.connect_readonly(cfg) if cfg.index_path.is_file() else None
+    conn = _open_index(cfg)
+    had_index = conn is not None
     if conn is not None:
         try:
             data = search.citation(conn, args.doc_id)
@@ -598,7 +615,7 @@ def cmd_cite(cfg, args, _trace) -> int:
         data = bundled.citation(cfg, args.doc_id)
     _trace.extra["documents"] = 1 if data is not None else 0
     if data is None:
-        _missing_document(cfg, args.doc_id)
+        _missing_document(args.doc_id, had_index=had_index)
         return 1
     _emit(data, args.json, _human_citation)
     return 0

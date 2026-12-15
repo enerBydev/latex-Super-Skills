@@ -170,6 +170,15 @@ def get_chunks(
     return [dict(row) for row in conn.execute(sql, params)]
 
 
+def has_documents(conn: sqlite3.Connection) -> bool:
+    """True si el índice tiene al menos un documento (o False si no es válido)."""
+    try:
+        row = conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone()
+    except sqlite3.DatabaseError:
+        return False
+    return row is not None
+
+
 def stats(conn: sqlite3.Connection) -> dict:
     documents = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
     chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]

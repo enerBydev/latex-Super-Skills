@@ -189,8 +189,17 @@ def find(cfg: config.Config, doc_id: str) -> BundledDoc | None:
 
 
 def _terms(query: str) -> list[str]:
-    """Términos normalizados, en orden y sin repetir (valida la consulta)."""
-    return list(dict.fromkeys(token.strip(".-").casefold() for token in search.tokens(query)))
+    """Términos normalizados igual que el texto, en orden y sin repetir.
+
+    Un compuesto como `tikz-cd` se separa en `tikz` y `cd` (AND), porque el
+    texto también se tokeniza así y de otro modo el prefijo nunca coincidiría.
+    """
+    words = [
+        word
+        for token in search.tokens(query)
+        for word in _WORD.findall(token)
+    ]
+    return list(dict.fromkeys(word.casefold() for word in words))
 
 
 def _words(text: str) -> list[str]:
