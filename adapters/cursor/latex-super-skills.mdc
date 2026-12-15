@@ -6,8 +6,14 @@ alwaysApply: false
 
 Para tareas LaTeX en este workspace:
 
-1. Lee `SKILL.md` y enruta (máximo dos skills).
-2. Consulta la referencia concreta en `references/`.
-3. Si hay shell: `python3 tools/kb.py search "<tema>" --json`.
-4. Cita procedencia y no inventes paquetes, opciones ni comandos.
-5. Verifica que los ejemplos sean documentos LaTeX completos y compilables.
+1. Lee `SKILL.md` y enruta. Solo `latex-super-skills` está registrada como
+   skill: lee los módulos de dominio en `skills/<nombre>/SKILL.md` con la
+   herramienta de archivos (máximo dos), no con la herramienta de skills.
+2. `tools/`, `references/` y `skills/` son relativos al directorio de
+   `SKILL.md`, no al proyecto del usuario.
+3. Consulta la referencia concreta en `references/` (mapa en
+   `references/INDEX.md`).
+4. Si hay shell: `python3 tools/kb.py search "<tema>" --json` antes de leer
+   referencias completas.
+5. Cita procedencia y no inventes paquetes, opciones ni comandos.
+6. Verifica que los ejemplos sean documentos LaTeX completos y compilables.

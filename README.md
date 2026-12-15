@@ -5,7 +5,7 @@ Super Skill de LaTeX universal, viva y auto-actualizable para agentes de IA
 Cloud), con una base de conocimiento local-first y un pipeline de verificación
 ejecutable: **Monitorear · Medir · Trazar · Observar · Testear**.
 
-> Estado: **v0.2.0**. Router + 9 skills de dominio, 18 referencias,
+> Estado: **v0.2.0**. Router + 9 módulos de dominio, 18 referencias,
 > CLI `latexkb` sin dependencias, índice FTS5, servidor MCP y CI completo.
 
 [![CI](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml/badge.svg)](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml)
@@ -133,7 +133,10 @@ bash scripts/install.sh --list
 ```
 
 Targets: `claude`, `opencode`, `codex`, `gemini`, `cursor`, `copilot`.
-El instalador es idempotente: hace backup de lo previo y no duplica enlaces.
+El instalador registra una sola skill (`latex-super-skills`, el router). Los
+módulos de `skills/` se cargan leyendo `skills/<nombre>/SKILL.md` con la
+herramienta de archivos del agente, no con la herramienta de skills. El
+instalador es idempotente: hace backup de lo previo y no duplica enlaces.
 
 ## Empaquetado de release
 
@@ -161,7 +164,7 @@ producen el mismo SHA256.
 
 ```text
 SKILL.md              router
-skills/               9 skills de dominio
+skills/               9 módulos de dominio (se leen como archivos)
 references/           conocimiento destilado + INDEX.md
 sources/              registry.toml + sources.lock.json
 tools/                CLI latexkb + servidor MCP
