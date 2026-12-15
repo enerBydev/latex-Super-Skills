@@ -15,6 +15,7 @@ from pathlib import Path
 from . import (
     __version__,
     audit,
+    bundled,
     config,
     doctor,
     embeddings,
@@ -58,6 +59,14 @@ def _require_index(cfg: config.Config):
         )
         return None
     return store.connect_readonly(cfg)
+
+
+def _missing_document(cfg: config.Config, doc_id: str) -> None:
+    """Error de documento ausente, sin ocultar que además falta el índice."""
+    message = f"latexkb: documento no indexado: {doc_id}"
+    if not cfg.index_path.is_file():
+        message += " (no hay índice; tampoco es una referencia incluida)"
+    print(message, file=sys.stderr)
 
 
 def _run_validation(cfg: config.Config) -> dict:
@@ -164,6 +173,37 @@ def _human_search(data: dict) -> None:
             f"[{rank}] {row['doc_id']} · {row['section'] or '(sin sección)'}"
             f" (p.{row['page']})\n    {row['snippet']}"
         )
+
+
+def _human_get_bundle(data: dict) -> None:
+    document = data["document"]
+    print(f"# {document['title']} ({document['doc_id']})")
+    print(f"url: {document['url']}")
+    if data.get("source") == "bundled":
+        print(
+            f"licencia: {document['license']} · "
+            f"verificado: {document.get('last_verified') or '—'}"
+        )
+    else:
+        print(f"licencia: {document['license']} · versión: {document['version']}")
+    print()
+    for chunk in data["chunks"]:
+        print(f"--- [{chunk['section']} · p.{chunk['page']}]\n{chunk['text']}\n")
+
+
+def _human_citation(data: dict) -> None:
+    print(f"{data['title']} [{data['doc_id']}]")
+    if data.get("source") == "bundled":
+        print(f"  ruta: {data['path']}")
+        print(f"  fuentes: {', '.join(data.get('sources') or []) or '—'}")
+        print(
+            f"  licencia: {data['license']} · "
+            f"verificado: {data.get('last_verified') or '—'}"
+        )
+        return
+    print(f"  url: {data['url']}")
+    print(f"  licencia: {data['license']} · versión: {data['version']} · fecha: {data['fetched_at']}")
+    print(f"  sha256: {data['sha256']}")
 
 
 def _human_benchmark(data: dict) -> None:
@@ -438,10 +478,38 @@ def cmd_index(cfg, args, _trace) -> int:
     return 1 if counts["errors"] else 0
 
 
+def _search_bundled(cfg, args, _trace) -> int:
+    """Búsqueda de nivel 0 cuando todavía no hay índice FTS5."""
+    rows = bundled.search_bundled(cfg, args.query, limit=args.limit)
+    _trace.extra.update(
+        {
+            "results": len(rows),
+            "empty": not rows,
+            "documents": len({row["doc_id"] for row in rows}),
+        }
+    )
+    if not args.json:
+        print(
+            "latexkb: aviso: sin índice; se buscan las referencias incluidas en el pack",
+            file=sys.stderr,
+        )
+    data = {
+        "query": args.query,
+        "mode": "bundled",
+        "source": "bundled",
+        "count": len(rows),
+        "results": rows,
+    }
+    _emit(data, args.json, _human_search)
+    return 0
+
+
 def cmd_search(cfg, args, _trace) -> int:
-    conn = _require_index(cfg)
+    if not cfg.index_path.is_file():
+        return _search_bundled(cfg, args, _trace)
+    conn = store.connect_readonly(cfg)
     if conn is None:
-        return 1
+        return _search_bundled(cfg, args, _trace)
     hybrid = bool(args.hybrid or embeddings.Settings.from_config(cfg).search == "hybrid")
     warning = ""
     try:
@@ -498,59 +566,41 @@ def cmd_search(cfg, args, _trace) -> int:
     return 0
 
 def cmd_get(cfg, args, _trace) -> int:
-    conn = _require_index(cfg)
-    if conn is None:
-        return 1
-    try:
-        bundle = search.document_bundle(
-            conn, args.doc_id, section=args.section, limit=args.limit
-        )
-    finally:
-        conn.close()
+    bundle = None
+    conn = store.connect_readonly(cfg) if cfg.index_path.is_file() else None
+    if conn is not None:
+        try:
+            bundle = search.document_bundle(
+                conn, args.doc_id, section=args.section, limit=args.limit
+            )
+        finally:
+            conn.close()
+    if bundle is None:
+        bundle = bundled.document(cfg, args.doc_id, section=args.section, limit=args.limit)
     if bundle is None:
         _trace.extra.update({"documents": 0, "chunks": 0})
-        print(f"latexkb: documento no indexado: {args.doc_id}", file=sys.stderr)
+        _missing_document(cfg, args.doc_id)
         return 1
     _trace.extra.update({"documents": 1, "chunks": len(bundle["chunks"])})
-    _emit(
-        bundle,
-        args.json,
-        lambda d: (
-            print(f"# {d['document']['title']} ({d['document']['doc_id']})"),
-            print(f"url: {d['document']['url']}"),
-            print(f"licencia: {d['document']['license']} · versión: {d['document']['version']}"),
-            print(),
-            [
-                print(f"--- [{chunk['section']} · p.{chunk['page']}]\n{chunk['text']}\n")
-                for chunk in d["chunks"]
-            ],
-        ),
-    )
+    _emit(bundle, args.json, _human_get_bundle)
     return 0
 
 
 def cmd_cite(cfg, args, _trace) -> int:
-    conn = _require_index(cfg)
-    if conn is None:
-        return 1
-    try:
-        data = search.citation(conn, args.doc_id)
-    finally:
-        conn.close()
+    data = None
+    conn = store.connect_readonly(cfg) if cfg.index_path.is_file() else None
+    if conn is not None:
+        try:
+            data = search.citation(conn, args.doc_id)
+        finally:
+            conn.close()
+    if data is None:
+        data = bundled.citation(cfg, args.doc_id)
     _trace.extra["documents"] = 1 if data is not None else 0
     if data is None:
-        print(f"latexkb: documento no indexado: {args.doc_id}", file=sys.stderr)
+        _missing_document(cfg, args.doc_id)
         return 1
-    _emit(
-        data,
-        args.json,
-        lambda d: (
-            print(f"{d['title']} [{d['doc_id']}]"),
-            print(f"  url: {d['url']}"),
-            print(f"  licencia: {d['license']} · versión: {d['version']} · fecha: {d['fetched_at']}"),
-            print(f"  sha256: {d['sha256']}"),
-        ),
-    )
+    _emit(data, args.json, _human_citation)
     return 0
 
 

@@ -47,10 +47,11 @@ def test_get_unknown_document_fails(cli, project):
     assert "no indexado" in proc.stderr
 
 
-def test_search_without_index_fails(cli, project):
+def test_search_without_index_uses_bundled(cli, project):
     proc = cli(project, "search", "tabularray")
-    assert proc.returncode == 1
-    assert "no hay índice" in proc.stderr
+    assert proc.returncode == 0
+    assert "ref-00-fixture" in proc.stdout
+    assert "aviso: sin índice" in proc.stderr
 
 
 def test_status_and_strict(cli, project):
