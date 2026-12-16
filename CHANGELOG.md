@@ -1,8 +1,10 @@
-# Changelog
+## [Unreleased]
 
-Todas las cambios notables de este proyecto se documentan aquí.
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
-versionado [SemVer](https://semver.org/lang/es/).
+### Conocimiento
+
+- `sync` de las fuentes P0/P1 remotas: 47 adquiridas (46 `fresh`), lockfile
+  actualizado. Con el corpus real, el golden set pasa de 2/29 a 29/29 casos
+  evaluables y la medición honesta es recall@5 = 0.3793 y MRR = 0.3161.
 
 ## [0.3.0] - 2026-12-15
 
