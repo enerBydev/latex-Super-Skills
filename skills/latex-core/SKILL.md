@@ -7,7 +7,7 @@ description: >
   arreglar la estructura o entender el núcleo de LaTeX2e.
   Use for LaTeX document structure, classes, packages, counters, floats,
   cross-references, hyperref and project layout.
-version: 0.2.3
+version: 0.3.0
 requires: [latex-super-skills]
 related: [latex-debug, latex-tables]
 sources: [latex-project-docs, latex2e-help-texinfo, texlive-local, koma-script, memoir]
