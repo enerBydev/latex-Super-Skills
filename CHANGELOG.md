@@ -8,6 +8,13 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- Referencias: entrada de Lamport corregida a `@book` (sin DOI ficticio) y
+  `qpdf --check` ya no se presenta como verificación PDF/A: veraPDF valida la
+  conformidad, qpdf solo la integridad y `pdffonts`/`pdfinfo` las fuentes y
+  metadatos (F-03, F-04).
+
+### Corregido
+
 - CLI: `search`/`get`/`cite` degradan a las referencias empaquetadas cuando no
   hay índice (o está vacío), de modo que la recuperación determinista funciona
   en una instalación recién hecha; las consultas compuestas (`tikz-cd`) se
