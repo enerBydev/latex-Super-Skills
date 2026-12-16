@@ -8,6 +8,13 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- Instalación: todos los targets instalan el pack en una ruta estable y los
+  adapters reciben la ruta real (`{{SKILL_ROOT}}` resuelto), de modo que las
+  instrucciones ya no apuntan a un `SKILL.md` inexistente; Cursor y Copilot
+  avisan si `--dest` es el home (G-01).
+
+### Corregido
+
 - Referencias y módulo de tablas: las recetas `tblr` con columna `S` cargan
   `siunitx` (`\UseTblrLibrary{siunitx}`) y llevan la cabecera entre llaves;
   un test de compilación las cubre (G-03).
