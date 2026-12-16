@@ -729,6 +729,14 @@ def cmd_eval(cfg, args, _trace) -> int:
     if args.strict:
         if summary["status"] != "ok":
             return 1
+        if summary["coverage"] < summary["min_coverage"]:
+            print(
+                f"latexkb: cobertura {summary['coverage']:.1%} "
+                f"({summary['evaluable']}/{summary['cases']}) por debajo del mínimo "
+                f"{summary['min_coverage']:.1%}: recall@k y MRR no son representativos",
+                file=sys.stderr,
+            )
+            return 1
         if summary["recall_at_k"] < float(cfg.eval_config.get("min_recall", 0.7)):
             return 1
     return 0

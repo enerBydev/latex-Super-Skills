@@ -16,7 +16,7 @@ from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from kbstack import config, registry, search, store  # noqa: E402
+from kbstack import bundled, config, registry, search, store  # noqa: E402
 
 SUPPORTED_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
@@ -161,32 +161,50 @@ class McpError(RuntimeError):
         self.code = code
 
 
+def _open_index(cfg: config.Config):
+    """Índice en solo lectura solo si existe y tiene documentos.
+
+    Un índice recién creado (vacío) no debe impedir el fallback a las
+    referencias incluidas, igual que en la CLI.
+    """
+    conn = store.connect_readonly(cfg)
+    if conn is None:
+        return None
+    if not store.has_documents(conn):
+        conn.close()
+        return None
+    return conn
+
+
 def _call_tool(name: str, arguments: dict) -> dict:
     cfg = config.load()
     if name == "kb_search":
-        conn = store.connect_readonly(cfg)
+        query = str(arguments.get("query", ""))
+        limit = int(arguments.get("limit", 8))
+        conn = _open_index(cfg)
         if conn is None:
-            raise McpError(-32000, "índice no disponible: ejecuta latexkb sync/index")
-        try:
-            rows = search.search(conn, str(arguments.get("query", "")), limit=int(arguments.get("limit", 8)))
-        finally:
-            conn.close()
+            rows = bundled.search_bundled(cfg, query, limit=limit)
+        else:
+            try:
+                rows = search.search(conn, query, limit=limit)
+            finally:
+                conn.close()
         return {"query": arguments.get("query", ""), "results": rows}
     if name == "kb_get":
-        conn = store.connect_readonly(cfg)
-        if conn is None:
-            raise McpError(-32000, "índice no disponible: ejecuta latexkb sync/index")
-        try:
-            bundle = search.document_bundle(
-                conn,
-                str(arguments["doc_id"]),
-                section=arguments.get("section"),
-                limit=int(arguments.get("limit", 20)),
-            )
-        finally:
-            conn.close()
+        doc_id = str(arguments["doc_id"])
+        section = arguments.get("section")
+        limit = int(arguments.get("limit", 20))
+        bundle = None
+        conn = _open_index(cfg)
+        if conn is not None:
+            try:
+                bundle = search.document_bundle(conn, doc_id, section=section, limit=limit)
+            finally:
+                conn.close()
         if bundle is None:
-            raise McpError(-32001, f"documento no indexado: {arguments['doc_id']}")
+            bundle = bundled.document(cfg, doc_id, section=section, limit=limit)
+        if bundle is None:
+            raise McpError(-32001, f"documento no indexado: {doc_id}")
         return bundle
     if name == "kb_status":
         sources = registry.load_registry(cfg)
@@ -202,15 +220,18 @@ def _call_tool(name: str, arguments: dict) -> dict:
             "index_available": cfg.index_path.is_file(),
         }
     if name == "kb_cite":
-        conn = store.connect_readonly(cfg)
-        if conn is None:
-            raise McpError(-32000, "índice no disponible: ejecuta latexkb sync/index")
-        try:
-            citation = search.citation(conn, str(arguments["doc_id"]))
-        finally:
-            conn.close()
+        doc_id = str(arguments["doc_id"])
+        citation = None
+        conn = _open_index(cfg)
+        if conn is not None:
+            try:
+                citation = search.citation(conn, doc_id)
+            finally:
+                conn.close()
         if citation is None:
-            raise McpError(-32001, f"documento no indexado: {arguments['doc_id']}")
+            citation = bundled.citation(cfg, doc_id)
+        if citation is None:
+            raise McpError(-32001, f"documento no indexado: {doc_id}")
         return citation
     raise McpError(-32602, f"herramienta desconocida: {name}")
 

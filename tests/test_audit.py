@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+
 from kbstack import audit
 
 
@@ -107,6 +109,17 @@ def test_skip_manifest(cfg):
     result = audit.run(cfg, skip_manifest=True)
     assert result["checks"]["manifest"] == {"skipped": True}
     assert not _findings(result, "manifest")
+
+
+def test_public_docs_absent_skips_manifest_with_note(cfg):
+    shutil.rmtree(cfg.root / "docs" / "public")
+    result = audit.run(cfg)
+    assert result["ok"], result["findings"]
+    assert result["checks"]["manifest"] == {"skipped": True, "reason": "docs/public ausente"}
+    notes = _findings(result, "manifest")
+    assert len(notes) == 1
+    assert notes[0]["severity"] == "warn"
+    assert "contexto empaquetado" in notes[0]["message"]
 
 
 def test_missing_manifest_file(cfg):

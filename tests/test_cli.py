@@ -446,6 +446,27 @@ def test_metrics_writes_report(cli, project):
     assert (project / "reports" / "metrics.json").is_file()
 
 
+def test_eval_strict_fails_below_min_coverage(cli, project):
+    cli(project, "index")
+    (project / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "miss"\nquestion = "zzz"\nexpected = ["no-existe"]\n'
+        '[[case]]\nid = "miss-2"\nquestion = "zzz"\nexpected = ["no-existe-2"]\n',
+        encoding="utf-8",
+    )
+
+    proc = cli(project, "eval", "--strict")
+    assert proc.returncode == 1
+    assert "cobertura" in proc.stderr
+    assert "mínimo" in proc.stderr
+    assert cli(project, "eval").returncode == 0
+
+
+def test_eval_strict_passes_with_full_coverage(cli, project):
+    cli(project, "index")
+    assert cli(project, "eval", "--strict").returncode == 0
+
+
 def test_eval_strict_fails_below_min_recall(cli, project):
     cli(project, "index")
     (project / "evals" / "golden.toml").write_text(
