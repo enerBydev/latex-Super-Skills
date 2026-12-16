@@ -6,6 +6,12 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Añadido
+
+- Referencias: caso verificado de KOMA-Script + babel español (`numbers=noenddot`
+  reañadido por babel; arreglo `es-nosectiondot`) y lista cerrada de comandos de
+  cita de biblatex con el contraejemplo `\textparencite` (F-07).
+
 ### Corregido
 
 - Referencias: entrada de Lamport corregida a `@book` (sin DOI ficticio) y
