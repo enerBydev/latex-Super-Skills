@@ -87,6 +87,52 @@ def test_missing_golden_returns_empty(cfg):
     assert evals.load_golden(cfg) == []
 
 
+def test_low_coverage_warns_that_metrics_are_not_representative(cfg, conn):
+    (cfg.root / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        + "".join(
+            f'[[case]]\nid = "missing-{i}"\nquestion = "zzz"\nexpected = ["no-existe-{i}"]\n'
+            for i in range(4)
+        ),
+        encoding="utf-8",
+    )
+
+    summary = evals.run(cfg, conn)["summary"]
+
+    assert summary["cases"] == 5
+    assert summary["evaluable"] == 1
+    assert summary["coverage"] == 0.2
+    assert summary["min_coverage"] == 0.5
+    assert "cobertura baja" in summary["quality_warning"]
+    assert "representativos" in summary["quality_warning"]
+
+
+def test_high_coverage_has_no_quality_warning(cfg, conn):
+    summary = evals.run(cfg, conn)["summary"]
+    assert summary["coverage"] == 1.0
+    assert summary["quality_warning"] == ""
+
+
+def test_coverage_threshold_is_configurable(cfg, conn):
+    cfg.data["eval"]["min_coverage"] = 0.1
+    (cfg.root / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "miss"\nquestion = "zzz"\nexpected = ["no-existe"]\n',
+        encoding="utf-8",
+    )
+    summary = evals.run(cfg, conn)["summary"]
+    assert summary["coverage"] == 0.5
+    assert summary["quality_warning"] == ""
+
+
+def test_coverage_helper_without_search(cfg, conn):
+    data = evals.coverage(cfg, conn)
+    assert data["cases"] == 2
+    assert data["evaluable"] == 2
+    assert data["coverage"] == 1.0
+    assert data["quality_warning"] == ""
+
+
 # --------------------------------------------------------------------------- #
 # Golden set real del repositorio: cobertura, alternativas y tipos de caso
 # --------------------------------------------------------------------------- #

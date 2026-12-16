@@ -2,7 +2,7 @@
 id: ref-08-clases-plantillas
 title: Clases, plantillas, tesis y revistas
 sources: [koma-script, memoir, beamer, latex-project-docs, ctan, overleaf-learn]
-last_verified: 2026-12-10
+last_verified: 2026-12-15
 license: CC-BY-4.0
 ---
 
@@ -39,6 +39,7 @@ license: CC-BY-4.0
 - `\addtokomafont{disposition}{\rmfamily}` para tipografía de títulos.
 - `scrbook` para tesis con capítulos; `scrlttr2` para cartas.
 - Documentación: `texdoc scrguide`.
+- Con `babel` español, `numbers=noenddot` no basta: añade `es-nosectiondot` (ver 09 · Depuración).
 
 ## memoir
 

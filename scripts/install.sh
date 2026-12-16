@@ -6,6 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SKILL_NAME="latex-super-skills"
+PACK_REL=".local/share/latex-super-skills"
 TARGET=""
 DEST="${HOME}"
 LIST=0
@@ -44,6 +45,12 @@ if [[ -z "$TARGET" ]]; then
 fi
 
 mkdir -p "$DEST"
+DEST="$(cd "$DEST" && pwd)"
+SKILL_ROOT="$DEST/$PACK_REL"
+HOME_DIR="${HOME:-}"
+if [[ -n "$HOME_DIR" && -d "$HOME_DIR" ]]; then
+  HOME_DIR="$(cd "$HOME_DIR" && pwd)"
+fi
 
 install_link() { # $1=etiqueta $2=ruta relativa
   local label="$1" rel="$2" dest
@@ -67,11 +74,23 @@ install_link() { # $1=etiqueta $2=ruta relativa
   echo "linked: $label -> $dest"
 }
 
+install_pack() {
+  install_link "pack ($SKILL_NAME)" "$PACK_REL"
+}
+
+render() { # $1=origen; sustituye {{SKILL_ROOT}} por la ruta absoluta del pack
+  local escaped
+  escaped="${SKILL_ROOT//\\/\\\\}"
+  escaped="${escaped//&/\\&}"
+  escaped="${escaped//|/\\|}"
+  sed "s|{{SKILL_ROOT}}|$escaped|g" "$1"
+}
+
 install_file() { # $1=etiqueta $2=origen $3=ruta relativa
   local label="$1" src="$2" rel="$3" dest
   dest="$DEST/$rel"
   mkdir -p "$(dirname "$dest")"
-  if [[ -f "$dest" ]] && cmp -s "$src" "$dest"; then
+  if [[ -f "$dest" ]] && render "$src" | cmp -s - "$dest"; then
     echo "ok: $label ya actualizado en $dest"
     return 0
   fi
@@ -81,11 +100,28 @@ install_file() { # $1=etiqueta $2=origen $3=ruta relativa
     cp "$dest" "$backup"
     echo "backup: $dest -> $backup"
   fi
-  cp "$src" "$dest"
+  render "$src" > "$dest"
   echo "copied: $label -> $dest"
 }
 
+warn_workspace_scope() { # $1=target
+  case "$1" in
+    cursor|copilot)
+      if [[ "$DEST" == "$HOME_DIR" ]]; then
+        echo "aviso: $1 lee reglas a nivel de proyecto; con --dest \"$HOME\" el archivo probablemente no se lea fuera de un proyecto." >&2
+        echo "       usa la raíz del proyecto: --dest /ruta/al/proyecto" >&2
+      fi
+      ;;
+  esac
+}
+
 install_target() {
+  case "$1" in
+    claude|opencode|codex|gemini|cursor|copilot) ;;
+    *) echo "install.sh: target desconocido: $1" >&2; return 2 ;;
+  esac
+  warn_workspace_scope "$1"
+  install_pack
   case "$1" in
     claude) install_link claude ".claude/skills/$SKILL_NAME" ;;
     opencode) install_link opencode ".config/opencode/skills/$SKILL_NAME" ;;
@@ -93,7 +129,6 @@ install_target() {
     gemini) install_file gemini "$ROOT/adapters/GEMINI.md" ".gemini/GEMINI.md" ;;
     cursor) install_file cursor "$ROOT/adapters/cursor/latex-super-skills.mdc" ".cursor/rules/latex-super-skills.mdc" ;;
     copilot) install_file copilot "$ROOT/adapters/copilot/copilot-instructions.md" ".github/copilot-instructions.md" ;;
-    *) echo "install.sh: target desconocido: $1" >&2; return 2 ;;
   esac
 }
 

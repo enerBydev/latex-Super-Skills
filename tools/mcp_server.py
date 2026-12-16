@@ -16,7 +16,7 @@ from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from kbstack import config, registry, search, store  # noqa: E402
+from kbstack import bundled, config, registry, search, store  # noqa: E402
 
 SUPPORTED_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
@@ -161,39 +161,70 @@ class McpError(RuntimeError):
         self.code = code
 
 
+def _open_index(cfg: config.Config):
+    """Índice en solo lectura solo si existe y tiene documentos.
+
+    Un índice recién creado (vacío) no debe impedir el fallback a las
+    referencias incluidas, igual que en la CLI.
+    """
+    conn = store.connect_readonly(cfg)
+    if conn is None:
+        return None
+    if not store.has_documents(conn):
+        conn.close()
+        return None
+    return conn
+
+
 def _call_tool(name: str, arguments: dict) -> dict:
     cfg = config.load()
     if name == "kb_search":
-        conn = store.connect_readonly(cfg)
+        query = str(arguments.get("query", ""))
+        limit = int(arguments.get("limit", 8))
+        fallback = False
+        conn = _open_index(cfg)
         if conn is None:
-            raise McpError(-32000, "índice no disponible: ejecuta latexkb sync/index")
-        try:
-            rows = search.search(conn, str(arguments.get("query", "")), limit=int(arguments.get("limit", 8)))
-        finally:
-            conn.close()
-        return {"query": arguments.get("query", ""), "results": rows}
+            rows = bundled.search_bundled(cfg, query, limit=limit)
+            mode = "bundled"
+        else:
+            try:
+                rows = search.search(conn, query, limit=limit)
+            finally:
+                conn.close()
+            mode = "fts"
+            if not rows:
+                # Mismo criterio que la CLI: un índice que no cubre la consulta
+                # no debe ocultar lo que sí viaja en el pack.
+                rows = bundled.search_bundled(cfg, query, limit=limit)
+                fallback = True
+                mode = "bundled"
+        payload = {"query": arguments.get("query", ""), "mode": mode, "results": rows}
+        if fallback:
+            payload["source"] = "bundled"
+            payload["fallback"] = "fts"
+        return payload
     if name == "kb_get":
-        conn = store.connect_readonly(cfg)
-        if conn is None:
-            raise McpError(-32000, "índice no disponible: ejecuta latexkb sync/index")
-        try:
-            bundle = search.document_bundle(
-                conn,
-                str(arguments["doc_id"]),
-                section=arguments.get("section"),
-                limit=int(arguments.get("limit", 20)),
-            )
-        finally:
-            conn.close()
+        doc_id = str(arguments["doc_id"])
+        section = arguments.get("section")
+        limit = int(arguments.get("limit", 20))
+        bundle = None
+        conn = _open_index(cfg)
+        if conn is not None:
+            try:
+                bundle = search.document_bundle(conn, doc_id, section=section, limit=limit)
+            finally:
+                conn.close()
         if bundle is None:
-            raise McpError(-32001, f"documento no indexado: {arguments['doc_id']}")
+            bundle = bundled.document(cfg, doc_id, section=section, limit=limit)
+        if bundle is None:
+            raise McpError(-32001, f"documento no indexado: {doc_id}")
         return bundle
     if name == "kb_status":
         sources = registry.load_registry(cfg)
         lock = registry.load_lock(cfg)
         states: dict[str, int] = {}
         for src in sources:
-            state = registry.source_state(src, lock["sources"].get(src.id))
+            state = registry.source_state(src, lock["sources"].get(src.id), cfg.root)
             states[state] = states.get(state, 0) + 1
         return {
             "sources": len(sources),
@@ -202,15 +233,18 @@ def _call_tool(name: str, arguments: dict) -> dict:
             "index_available": cfg.index_path.is_file(),
         }
     if name == "kb_cite":
-        conn = store.connect_readonly(cfg)
-        if conn is None:
-            raise McpError(-32000, "índice no disponible: ejecuta latexkb sync/index")
-        try:
-            citation = search.citation(conn, str(arguments["doc_id"]))
-        finally:
-            conn.close()
+        doc_id = str(arguments["doc_id"])
+        citation = None
+        conn = _open_index(cfg)
+        if conn is not None:
+            try:
+                citation = search.citation(conn, doc_id)
+            finally:
+                conn.close()
         if citation is None:
-            raise McpError(-32001, f"documento no indexado: {arguments['doc_id']}")
+            citation = bundled.citation(cfg, doc_id)
+        if citation is None:
+            raise McpError(-32001, f"documento no indexado: {doc_id}")
         return citation
     raise McpError(-32602, f"herramienta desconocida: {name}")
 
@@ -222,7 +256,7 @@ def _index_conn(cfg: config.Config):
     return conn
 
 
-def _source_summary(src: registry.Source, entry: dict | None) -> dict:
+def _source_summary(src: registry.Source, entry: dict | None, root: Path) -> dict:
     entry = entry or {}
     return {
         "id": src.id,
@@ -234,7 +268,7 @@ def _source_summary(src: registry.Source, entry: dict | None) -> dict:
         "update": src.update,
         "packaging": src.packaging,
         "tags": list(src.tags),
-        "state": registry.source_state(src, entry),
+        "state": registry.source_state(src, entry, root),
         "fetched_at": entry.get("fetched_at", ""),
         "sha256": entry.get("sha256", ""),
     }
@@ -245,7 +279,7 @@ def _status_payload(cfg: config.Config) -> dict:
     lock = registry.load_lock(cfg)
     states: dict[str, int] = {}
     for src in sources:
-        state = registry.source_state(src, lock["sources"].get(src.id))
+        state = registry.source_state(src, lock["sources"].get(src.id), cfg.root)
         states[state] = states.get(state, 0) + 1
     payload: dict = {
         "server": {"name": "latex-kb", "version": cfg.version},
@@ -277,7 +311,7 @@ def _sources_payload(cfg: config.Config) -> dict:
     lock = registry.load_lock(cfg)
     return {
         "count": len(sources),
-        "sources": [_source_summary(src, lock["sources"].get(src.id)) for src in sources],
+        "sources": [_source_summary(src, lock["sources"].get(src.id), cfg.root) for src in sources],
     }
 
 
@@ -288,7 +322,7 @@ def _source_payload(cfg: config.Config, source_id: str) -> dict:
     lock = registry.load_lock(cfg)
     entry = lock["sources"].get(source_id) or {}
     return {
-        "source": _source_summary(sources[source_id], entry),
+        "source": _source_summary(sources[source_id], entry, cfg.root),
         "lock": entry,
     }
 

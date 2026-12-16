@@ -2,8 +2,9 @@
 # Esquema: ver docs/public/reference/020-source-registry.md.
 # Regla de licencias: los libros y obras con copyright son pointer-only
 # (se referencian por metadatos; su texto nunca se empaqueta).
-# fetch = "git" no está implementado: sync marca la fuente como "unsupported"
-# (nunca descarga la página HTML del repositorio). Usa su documentación publicada.
+# fetch = "git" clona el repositorio en superficial (--depth 1) y copia solo su
+# documentación indexable (*.pdf, *.tex, *.md, *.txt) bajo corpus/raw/<id>/;
+# nunca indexa el HTML de la página del repositorio.
 
 # --------------------------------------------------------------------------- #
 # Documentación oficial y local
@@ -165,7 +166,7 @@ license = "Artistic-2.0"
 priority = "P0"
 update = "monthly"
 fetch = "git"
-notes = "fetch=git no implementado: latexkb no clona el repositorio ni empaqueta su página HTML; consulta la documentación publicada de biber."
+notes = "Se clona el repositorio (shallow) y se indexan solo sus documentos .pdf/.tex/.md/.txt; el HTML de la página del repositorio nunca se indexa."
 tags = ["bibliography", "biber"]
 
 [[source]]
@@ -384,6 +385,7 @@ priority = "P0"
 update = "weekly"
 fetch = "api"
 tags = ["qa", "community", "troubleshooting"]
+notes = "fetch=\"api\" no está implementado: sync lo marca 'unsupported' sin red y el contenido se descarga a mano. La API de Stack Exchange exige clave y cuota."
 
 [[source]]
 id = "tex-faq"

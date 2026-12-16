@@ -8,6 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from kbstack import config as kbconfig
+from kbstack import store
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -317,7 +320,16 @@ def test_mcp_invalid_json(project):
     assert response["error"]["code"] == -32700
 
 
-def test_mcp_errors_without_index(project):
+def _call(name: str, arguments: dict, msg_id: int = 1) -> dict:
+    return {
+        "jsonrpc": "2.0",
+        "id": msg_id,
+        "method": "tools/call",
+        "params": {"name": name, "arguments": arguments},
+    }
+
+
+def test_mcp_bundled_fallback_without_index(project):
     responses = _run_mcp(
         project,
         [
@@ -328,31 +340,57 @@ def test_mcp_errors_without_index(project):
                 "params": {"protocolVersion": "1999-01-01"},
             },
             {"jsonrpc": "2.0", "id": 2, "method": "ping"},
-            {
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": {"name": "kb_search", "arguments": {"query": "x"}},
-            },
-            {
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": "tools/call",
-                "params": {"name": "kb_get", "arguments": {"doc_id": "x"}},
-            },
-            {
-                "jsonrpc": "2.0",
-                "id": 5,
-                "method": "tools/call",
-                "params": {"name": "kb_cite", "arguments": {"doc_id": "x"}},
-            },
+            _call("kb_search", {"query": "tabularray"}, 3),
+            _call("kb_get", {"doc_id": "ref-00-fixture"}, 4),
+            _call("kb_cite", {"doc_id": "ref-00-fixture"}, 5),
+            _call("kb_get", {"doc_id": "no-existe"}, 6),
         ],
     )
     assert responses[1]["result"]["protocolVersion"] == "2025-06-18"
     assert responses[2]["result"] == {}
-    for key in (3, 4, 5):
-        assert responses[key]["result"]["isError"] is True
-        assert "índice no disponible" in responses[key]["result"]["content"][0]["text"]
+
+    payload = responses[3]["result"]
+    assert payload["isError"] is False
+    results = json.loads(payload["content"][0]["text"])["results"]
+    assert results
+    assert all(row["source"] == "bundled" for row in results)
+    assert any(row["doc_id"] == "ref-00-fixture" for row in results)
+
+    bundle = _payload(responses[4])
+    assert bundle["source"] == "bundled"
+    assert bundle["document"]["doc_id"] == "ref-00-fixture"
+    assert bundle["chunks"]
+
+    citation = _payload(responses[5])
+    assert citation["source"] == "bundled"
+    assert citation["sources"] == ["fixture-doc"]
+    assert citation["license"] == "CC-BY-4.0"
+
+    assert responses[6]["result"]["isError"] is True
+    assert "no indexado" in responses[6]["result"]["content"][0]["text"]
+
+
+def test_mcp_empty_index_falls_back_to_bundled(project):
+    conn = store.connect(kbconfig.load(project))
+    conn.close()
+
+    responses = _run_mcp(project, [_call("kb_search", {"query": "tabularray"})])
+    payload = responses[1]["result"]
+    assert payload["isError"] is False
+    assert json.loads(payload["content"][0]["text"])["results"]
+
+
+def test_mcp_index_without_match_falls_back_to_bundled(project):
+    manual = project / "corpus" / "raw" / "fixture-doc" / "manual.txt"
+    manual.write_text("Python packaging notes: wheels only.\n", encoding="utf-8")
+    _index_project(project)
+
+    responses = _run_mcp(project, [_call("kb_search", {"query": "tabularray"})])
+    payload = json.loads(responses[1]["result"]["content"][0]["text"])
+    assert payload["mode"] == "bundled"
+    assert payload["source"] == "bundled"
+    assert payload["fallback"] == "fts"
+    assert any(row["doc_id"] == "ref-00-fixture" for row in payload["results"])
 
 
 def test_mcp_unknown_documents_and_invalid_arguments(project):

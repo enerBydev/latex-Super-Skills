@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import http.server
+import json
+import os
+import subprocess
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -151,6 +155,43 @@ def test_pointer_only_is_skipped(cfg):
     assert "pointer-only" in result.detail
 
 
+def _no_network(*_args, **_kwargs):
+    raise AssertionError("no debe haber I/O de red en este fetch")
+
+
+def test_manual_fetch_is_skipped_without_network(cfg, monkeypatch):
+    monkeypatch.setattr(fetch, "_http_get", _no_network)
+    source = _source(id="manual", fetch="manual", url="https://example.invalid/manual")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "skipped"
+    assert "manual" in result.detail
+    assert result.extra["fetch"] == "manual"
+
+
+def test_api_fetch_is_unsupported_without_network(cfg, monkeypatch):
+    monkeypatch.setattr(fetch, "_http_get", _no_network)
+    source = _source(id="api", fetch="api", url="https://example.invalid/api")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "unsupported"
+    assert "api" in result.detail
+    assert result.extra["status"] == "unsupported"
+
+
+def test_local_fetch_stores_limit_including_zero(cfg, tmp_path, monkeypatch):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "one.txt").write_text("uno", encoding="utf-8")
+    (docs / "two.txt").write_text("dos", encoding="utf-8")
+    monkeypatch.setenv("TEXMFDOCDIR", str(docs))
+    source = _source(id="local", kind="local", fetch="local", url="texmf://local", local_glob="*.txt")
+    zero = fetch.fetch_source(cfg, source, None, limit=0)
+    assert zero.extra["limit"] == 0
+    assert zero.extra["files"] == 2
+    # Sin --limit no se guarda 0: el índice debe poder aplicar su default.
+    default = fetch.fetch_source(cfg, source, None)
+    assert default.extra["limit"] is None
+
+
 def test_local_texmf(cfg, tmp_path, monkeypatch):
     docs = tmp_path / "docs"
     docs.mkdir()
@@ -234,11 +275,206 @@ def test_fetch_sends_if_modified_since(cfg, http_server):
     result = fetch.fetch_source(cfg, source, entry)
     assert result.status == "fetched"
 
-def test_git_fetch_is_unsupported(cfg):
-    # fetch=git no descarga la página HTML del repositorio como si fuera contenido.
-    source = _source(fetch="git", url="https://github.com/example/repo")
+def _git_repo(root: Path) -> Path:
+    """Repositorio local con documentación, HTML y código: sin red."""
+    repo = root / "git-origin"
+    (repo / "docs").mkdir(parents=True)
+    (repo / "README.md").write_text("# Guía\n", encoding="utf-8")
+    (repo / "docs" / "guide.tex").write_text("\\section{Intro}\n", encoding="utf-8")
+    (repo / "docs" / "notes.txt").write_text("notas\n", encoding="utf-8")
+    (repo / "manual.pdf").write_bytes(b"%PDF-1.4\n")
+    (repo / "index.html").write_text("<html>página del repo</html>", encoding="utf-8")
+    (repo / "script.py").write_text("print('x')\n", encoding="utf-8")
+    for command in (
+        ["init", "-q"],
+        ["config", "user.email", "tests@example.invalid"],
+        ["config", "user.name", "Tests"],
+        ["add", "."],
+        ["commit", "-qm", "docs"],
+    ):
+        subprocess.run(["git", *command], cwd=repo, check=True)
+    return repo
+
+
+def _git_head(repo) -> str:
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def test_git_fetch_copies_only_documentation(cfg, tmp_path):
+    repo = _git_repo(tmp_path)
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
     result = fetch.fetch_source(cfg, source, None)
-    assert result.status == "unsupported"
-    assert result.extra["status"] == "unsupported"
-    assert "git" in result.detail
+
+    assert result.status == "fetched"
+    entry = result.extra
+    assert entry["status"] == "fetched"
+    assert entry["fetch"] == "git"
+    assert entry["url"] == source.url
+    assert entry["git_commit"] == _git_head(repo)
+    assert entry["version"] == entry["git_commit"][:12]
+    assert entry["files"] == 4
+    assert entry["bytes"] > 0
+    assert entry["sha256"]
+    target = cfg.root / entry["path"]
+    assert target.is_dir()
+    copied = sorted(path.name for path in target.rglob("*") if path.is_file())
+    # Nunca se copia el HTML de la página del repositorio ni código.
+    assert copied == ["README.md", "guide.tex", "manual.pdf", "notes.txt"]
+
+
+def test_git_fetch_check_mode_writes_nothing(cfg, tmp_path):
+    repo = _git_repo(tmp_path)
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
+    check = fetch.fetch_source(cfg, source, None, check_only=True)
+
+    assert check.status == "would-update"
+    assert check.extra["git_commit"] == _git_head(repo)
     assert not (cfg.corpus_dir / "raw" / source.id).exists()
+
+    entry = fetch.fetch_source(cfg, source, None).extra
+    same = fetch.fetch_source(cfg, source, entry, check_only=True)
+    assert same.status == "not-modified"
+    stale = fetch.fetch_source(
+        cfg, source, {**entry, "git_commit": "0" * 40}, check_only=True
+    )
+    assert stale.status == "would-update"
+
+
+def test_git_fetch_respects_max_bytes(cfg, tmp_path):
+    repo = _git_repo(tmp_path)
+    cfg.data["sync"]["max_bytes"] = 10
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, source, None)
+    assert not (cfg.corpus_dir / "raw" / source.id).exists()
+
+
+def test_git_fetch_invalid_url(cfg):
+    source = _source(id="fixture-git", fetch="git", url="file:///no/existe/repo")
+    with pytest.raises(fetch.FetchError):
+        fetch.fetch_source(cfg, source, None)
+
+
+def test_redact_url_hides_userinfo():
+    assert (
+        fetch._redact_url("https://user:secret@example.org/doc")
+        == "https://***@example.org/doc"
+    )
+    assert fetch._redact_url("file://user:secret@/tmp/x") == "file://***@/tmp/x"
+    assert fetch._redact_url("https://token@example.org/doc") == "https://***@example.org/doc"
+    assert fetch._redact_url("https://example.org/doc") == "https://example.org/doc"
+    assert "secret" not in fetch._redact_text("fatal: unable to access 'https://u:secret@host/x'")
+
+
+def test_redact_url_hides_query_tokens():
+    assert (
+        fetch._redact_url("https://host/path?token=secret")
+        == "https://host/path?token=***"
+    )
+    assert (
+        fetch._redact_url("https://host/p?access_token=a&api_key=b&ok=1")
+        == "https://host/p?access_token=***&api_key=***&ok=1"
+    )
+    assert (
+        fetch._redact_url("https://u:p@ss@host/x?token=abc&sig=zz")
+        == "https://***@host/x?token=***&sig=***"
+    )
+    assert fetch._redact_text("https://u:p@ss@host/x") == "https://***@host/x"
+    assert "secret" not in fetch._redact_text("https://host/p?token=secret")
+
+
+def test_redact_error_removes_password_outside_url():
+    text = "InvalidURL: nonnumeric port: 'supersecret@'"
+    assert "supersecret" not in fetch.redact_error(text, "https://user:supersecret@/x")
+
+
+def test_git_fetch_redacts_credentials_in_lock(cfg, tmp_path):
+    repo = _git_repo(tmp_path)
+    source = _source(id="fixture-git", fetch="git", url=f"file://user:supersecret@{repo}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "fetched"
+    assert "supersecret" not in json.dumps(result.extra)
+    assert "***@" in result.extra["url"]
+
+
+def test_http_fetch_redacts_credentials_in_lock(cfg, tmp_path):
+    local = tmp_path / "local.txt"
+    local.write_text("hola", encoding="utf-8")
+    source = _source(url=f"file://user:supersecret@{local}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "fetched"
+    assert "supersecret" not in json.dumps(result.extra)
+    assert result.extra["url"] == f"file://***@{local}"
+
+
+def test_git_fetch_skips_non_utf8_filenames(cfg, tmp_path):
+    repo = _git_repo(tmp_path)
+    (repo / os.fsdecode(b"bad-\xff.md")).write_text("x", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "nombre raro"], cwd=repo, check=True)
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "fetched"
+    assert result.extra["files"] == 4
+    assert result.extra["skipped_files"] == 1
+    assert "no UTF-8" in result.detail
+    copied = [path.name for path in (cfg.root / result.path).rglob("*") if path.is_file()]
+    assert all("bad-" not in name for name in copied)
+
+
+def test_git_empty_repo_is_skipped(cfg, tmp_path):
+    repo = tmp_path / "empty-origin"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "skipped"
+    assert "sin commits" in result.detail
+    assert result.extra["status"] == "skipped"
+    assert not (cfg.corpus_dir / "raw" / source.id).exists()
+
+    check = fetch.fetch_source(cfg, source, None, check_only=True)
+    assert check.status == "skipped"
+    assert "sin commits" in check.detail
+
+
+def test_git_negative_limit_is_rejected(cfg):
+    source = _source(id="fixture-git", fetch="git", url="file:///no/existe")
+    with pytest.raises(fetch.FetchError, match="limit"):
+        fetch.fetch_source(cfg, source, None, limit=-1)
+
+
+def test_git_invalid_url_error_is_redacted(cfg):
+    source = _source(
+        id="fixture-git", fetch="git", url="file://user:supersecret@/no/existe/repo"
+    )
+    with pytest.raises(fetch.FetchError) as excinfo:
+        fetch.fetch_source(cfg, source, None)
+    message = str(excinfo.value)
+    assert "supersecret" not in message
+    assert "***@" in message
+
+
+def test_git_fetch_timeout(cfg, tmp_path, monkeypatch):
+    repo = _git_repo(tmp_path)
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd="git", timeout=1)
+
+    monkeypatch.setattr(fetch.subprocess, "run", timeout)
+    with pytest.raises(fetch.FetchError, match="timeout"):
+        fetch.fetch_source(cfg, source, None)

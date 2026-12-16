@@ -16,10 +16,12 @@ pack_tokens = 40000
 [eval]
 k = 5
 min_recall = 0.7
+# Aviso de calidad si menos de la mitad del golden set es evaluable.
+min_coverage = 0.5
 
 [sync]
 timeout_seconds = 30
-user_agent = "latex-Super-Skills/0.1 (+https://github.com/enerBydev/latex-Super-Skills)"
+user_agent = "latex-Super-Skills (+https://github.com/enerBydev/latex-Super-Skills)"
 max_bytes = 52428800
 
 # OCR opcional para PDFs escaneados: requiere tesseract y pdftoppm (poppler).

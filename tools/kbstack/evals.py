@@ -16,6 +16,11 @@ class EvalError(RuntimeError):
     """El golden set está mal formado."""
 
 
+# Por debajo de esta fracción de casos evaluables, recall@k y MRR no
+# representan la recuperación real: se avisa en vez de publicar un 1.0 engañoso.
+DEFAULT_MIN_COVERAGE = 0.5
+
+
 def _matches(doc_id: str, patterns: list[str]) -> bool:
     """Una entrada esperada puede ser exacta o un comodín (fnmatch)."""
     for pattern in patterns:
@@ -58,6 +63,45 @@ def load_golden(cfg: config.Config) -> list[dict]:
             raise EvalError(f"caso {case_id!r}: expected debe ser una lista no vacía")
         case["id"] = case_id
     return cases
+
+
+def min_coverage(cfg: config.Config) -> float:
+    return float(cfg.eval_config.get("min_coverage", DEFAULT_MIN_COVERAGE))
+
+
+def coverage_summary(cfg: config.Config, evaluable: int, cases: int) -> dict:
+    """Cobertura del golden set y aviso de calidad si es baja."""
+    coverage = round(evaluable / cases, 4) if cases else 0.0
+    threshold = min_coverage(cfg)
+    warning = ""
+    if cases and coverage < threshold:
+        warning = (
+            f"cobertura baja: {evaluable}/{cases} casos evaluables "
+            f"({coverage:.1%}); recall@k y MRR no son representativos"
+        )
+    return {
+        "coverage": coverage,
+        "min_coverage": threshold,
+        "quality_warning": warning,
+    }
+
+
+def coverage(cfg: config.Config, conn) -> dict:
+    """Cobertura del golden set contra el índice, sin ejecutar búsquedas."""
+    cases = load_golden(cfg)
+    indexed = {doc["doc_id"] for doc in store.list_documents(conn)}
+    evaluable = sum(
+        1
+        for case in cases
+        if any(
+            _matches(doc, [str(item) for item in case["expected"]]) for doc in indexed
+        )
+    )
+    return {
+        "cases": len(cases),
+        "evaluable": evaluable,
+        **coverage_summary(cfg, evaluable, len(cases)),
+    }
 
 
 def run(
@@ -127,6 +171,7 @@ def run(
             round(sum(latencies) / len(latencies), 3) if latencies else 0.0
         ),
         "p95_latency_ms": latencies[p95_index] if latencies else 0.0,
+        **coverage_summary(cfg, len(evaluated_cases), len(results)),
     }
     report = {"generated_at": config.iso_now(), "summary": summary, "cases": results}
     if write_report:

@@ -221,8 +221,18 @@ def run(cfg: config.Config, skip_manifest: bool = False) -> dict:
     if skip_manifest:
         checks["manifest"] = {"skipped": True}
     else:
-        manifest_path = cfg.root / "docs" / "public" / "FILE-MANIFEST.md"
-        if not manifest_path.is_file():
+        public_docs = cfg.root / "docs" / "public"
+        manifest_path = public_docs / "FILE-MANIFEST.md"
+        if not public_docs.is_dir():
+            # Contexto empaquetado (tarball de release): los submódulos de docs
+            # no viajan en el paquete, así que no hay manifiesto que contrastar.
+            add(
+                "manifest",
+                "warn",
+                "docs/public ausente (contexto empaquetado): se omite la comprobación del manifiesto",
+            )
+            checks["manifest"] = {"skipped": True, "reason": "docs/public ausente"}
+        elif not manifest_path.is_file():
             add("manifest", "error", "falta docs/public/FILE-MANIFEST.md (¿submódulo sin inicializar?)")
         else:
             listed = parse_manifest(manifest_path)

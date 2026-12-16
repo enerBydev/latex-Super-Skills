@@ -5,7 +5,7 @@ Super Skill de LaTeX universal, viva y auto-actualizable para agentes de IA
 Cloud), con una base de conocimiento local-first y un pipeline de verificación
 ejecutable: **Monitorear · Medir · Trazar · Observar · Testear**.
 
-> Estado: **v0.2.0**. Router + 9 skills de dominio, 18 referencias,
+> Estado: **v0.3.0****. Router + 9 módulos de dominio, 18 referencias,
 > CLI `latexkb` sin dependencias, índice FTS5, servidor MCP y CI completo.
 
 [![CI](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml/badge.svg)](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml)
@@ -119,10 +119,17 @@ El benchmark reporta recall@k, MRR, latencia media/p95 y el coste de indexado
 `chunk_embeddings` del mismo SQLite; `latexkb audit` y `validate` no dependen
 de ellos.
 
-Las fuentes con `fetch = "git"` no se descargan: `latexkb sync` las marca como
-`unsupported` en el lock y en `status` (nunca indexa la página HTML del
-repositorio). Consulta su documentación publicada o clona el repositorio por tu
-cuenta.
+Las fuentes con `fetch = "git"` se clonan en modo superficial (`--depth 1`,
+una sola rama, sin tags) y solo se copia su documentación indexable (`*.pdf`,
+`*.tex`, `*.md`, `*.txt`) a `corpus/raw/<id>/`; el HTML de la página del
+repositorio nunca se indexa. El lock guarda el commit (`git_commit`) y
+`sync --check` compara el HEAD remoto con `git ls-remote` sin escribir nada.
+
+`fetch = "manual"` no hace ninguna petición de red: `sync` lo omite con un
+detalle claro (los libros y las fuentes que se descargan a mano). `fetch = "api"`
+tampoco descarga HTML: mientras no exista un cliente de API se reporta como
+`unsupported` con su detalle, y el contenido se adquiere a mano. `--limit 0`
+significa sin tope tanto en `sync` (local/git) como en `index`.
 
 ## Instalación en agentes
 
@@ -133,7 +140,10 @@ bash scripts/install.sh --list
 ```
 
 Targets: `claude`, `opencode`, `codex`, `gemini`, `cursor`, `copilot`.
-El instalador es idempotente: hace backup de lo previo y no duplica enlaces.
+El instalador registra una sola skill (`latex-super-skills`, el router). Los
+módulos de `skills/` se cargan leyendo `skills/<nombre>/SKILL.md` con la
+herramienta de archivos del agente, no con la herramienta de skills. El
+instalador es idempotente: hace backup de lo previo y no duplica enlaces.
 
 ## Empaquetado de release
 
@@ -143,9 +153,11 @@ consecutivos no coinciden byte a byte.
 
 ```bash
 make package
-sha256sum -c dist/latex-super-skills-0.1.0.tar.gz.sha256
-tar -xzf dist/latex-super-skills-0.1.0.tar.gz
-cd latex-super-skills-0.1.0
+VERSION=$(cat VERSION)
+cd dist
+sha256sum -c latex-super-skills-$VERSION.tar.gz.sha256
+tar -xzf latex-super-skills-$VERSION.tar.gz
+cd latex-super-skills-$VERSION
 bash scripts/install.sh --target claude --dest "$HOME"
 ```
 
@@ -161,7 +173,7 @@ producen el mismo SHA256.
 
 ```text
 SKILL.md              router
-skills/               9 skills de dominio
+skills/               9 módulos de dominio (se leen como archivos)
 references/           conocimiento destilado + INDEX.md
 sources/              registry.toml + sources.lock.json
 tools/                CLI latexkb + servidor MCP

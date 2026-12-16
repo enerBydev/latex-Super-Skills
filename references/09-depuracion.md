@@ -1,8 +1,8 @@
 ---
 id: ref-09-depuracion
 title: Depuración de LaTeX
-sources: [tex-faq, tex-se, chktex, latexmk, latex-project-docs]
-last_verified: 2026-12-13
+sources: [tex-faq, tex-se, chktex, latexmk, latex-project-docs, koma-script]
+last_verified: 2026-12-15
 license: CC-BY-4.0
 ---
 
@@ -167,6 +167,39 @@ contexto), `draft` (no carga imágenes, acelera).
 - `shell escape` desactivado: activa `-shell-escape` solo con código de
   confianza; muchos paquetes no lo necesitan.
 - Permisos o disco lleno: revisa `df -h` y el directorio de salida.
+
+## Caso: KOMA-Script + babel español reañade el punto
+
+Síntoma: con `\documentclass[numbers=noenddot]{scrbook}` y
+`\usepackage[spanish]{babel}`, los títulos de sección siguen saliendo como
+`1.1. Dos`. El TOC puede no mostrar el punto porque `tocbasic`
+redefine `\numberline` después de babel.
+
+```latex
+\documentclass[numbers=noenddot]{scrbook}
+\usepackage[spanish]{babel}   % mal: 1.1. Dos
+\begin{document}
+\chapter{Uno}
+\section{Dos}
+\end{document}
+```
+
+Causa: el diseño español de babel redefine `\@seccntformat` (y
+`\numberline`) al estilo de las clases estándar al inicio del documento:
+`\def\@seccntformat#1{\csname the#1\endcsname.\quad}`. Eso pisa el
+`\@seccntformat` de KOMA y añade un punto literal que no pasa por
+`\autodot`, así que `numbers=noenddot` no lo puede quitar.
+
+Arreglo limpio: desactiva ese diseño con `es-nosectiondot`.
+
+```latex
+\usepackage[spanish,es-nosectiondot]{babel}
+```
+
+No sirven (verificado con TeX Live 2026): `\KOMAoption{numbers}{noenddot}`
+después de babel, `\renewcommand*{\thesection}` ni parchear
+`\sectionformat`; el punto no viene de `\autodot` sino de
+`\@seccntformat` de babel.
 
 ## MWE y estrategia con TeX.SE
 

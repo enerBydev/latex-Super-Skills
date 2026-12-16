@@ -101,8 +101,10 @@ Alternativas: `xltabular` (ancho fijo + multipágina) y `tblr` con `long`.
 
 ```latex
 \usepackage{tabularray}
+\usepackage{siunitx}
+\UseTblrLibrary{siunitx}
 \begin{tblr}{
-  colspec = {l S[table-format=2.1]},
+  colspec = {l S[table-format=4.1]},
   hlines, vlines,
   row{1} = {font=\bfseries},
   cell{2}{1} = {c},

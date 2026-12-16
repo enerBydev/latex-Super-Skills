@@ -6,7 +6,7 @@ description: >
   plantillas oficiales y PDF/A para depósito.
   Use for theses and long documents: book/memoir/KOMA classes, front matter,
   chapters, bibliography, official templates and PDF/A deposit.
-version: 0.1.0
+version: 0.3.0
 requires: [latex-super-skills]
 related: [latex-core, latex-bib, latex-paper]
 sources: [memoir, koma-script, biblatex, biber, latex-project-docs, texlive-local]
@@ -106,8 +106,10 @@ preámbulo. Si no hay plantilla, elige `book` (estándar), `memoir` o
 ## PDF/A y depósito
 
 - Repositorios institucionales piden a menudo PDF/A-1b o 2b.
-- `pdfx` (pdfLaTeX) o `\DocumentMetadata{...}` moderno + `hyperref`.
-- Verifica con `veraPDF` o `qpdf --check`; fuentes embebidas e idioma.
+- `pdfx` (pdfLaTeX) o `pdfstandard` en `\DocumentMetadata{...}` + `hyperref`.
+- Declarar PDF/A no garantiza conformidad: valida el PDF final con veraPDF.
+- `qpdf --check` solo revisa integridad; `pdffonts`/`pdfinfo`, fuentes y
+  metadatos.
 - Metadatos: título, autor, palabras clave, idioma.
 - Genera una copia limpia sin marcas de borrador ni comentarios.
 

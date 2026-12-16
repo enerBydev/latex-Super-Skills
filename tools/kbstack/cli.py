@@ -15,6 +15,7 @@ from pathlib import Path
 from . import (
     __version__,
     audit,
+    bundled,
     config,
     doctor,
     embeddings,
@@ -58,6 +59,31 @@ def _require_index(cfg: config.Config):
         )
         return None
     return store.connect_readonly(cfg)
+
+
+def _open_index(cfg: config.Config):
+    """Abre el índice solo si existe y tiene documentos; si no, devuelve None.
+
+    Un índice recién creado (por ejemplo, `index` antes de cualquier `sync`)
+    está vacío y no debe impedir el fallback a las referencias incluidas.
+    """
+    if not cfg.index_path.is_file():
+        return None
+    conn = store.connect_readonly(cfg)
+    if conn is None:
+        return None
+    if not store.has_documents(conn):
+        conn.close()
+        return None
+    return conn
+
+
+def _missing_document(doc_id: str, *, had_index: bool) -> None:
+    """Error de documento ausente, sin ocultar que además falta el índice."""
+    message = f"latexkb: documento no indexado: {doc_id}"
+    if not had_index:
+        message += " (no hay índice; tampoco es una referencia incluida)"
+    print(message, file=sys.stderr)
 
 
 def _run_validation(cfg: config.Config) -> dict:
@@ -166,6 +192,37 @@ def _human_search(data: dict) -> None:
         )
 
 
+def _human_get_bundle(data: dict) -> None:
+    document = data["document"]
+    print(f"# {document['title']} ({document['doc_id']})")
+    print(f"url: {document['url']}")
+    if data.get("source") == "bundled":
+        print(
+            f"licencia: {document['license']} · "
+            f"verificado: {document.get('last_verified') or '—'}"
+        )
+    else:
+        print(f"licencia: {document['license']} · versión: {document['version']}")
+    print()
+    for chunk in data["chunks"]:
+        print(f"--- [{chunk['section']} · p.{chunk['page']}]\n{chunk['text']}\n")
+
+
+def _human_citation(data: dict) -> None:
+    print(f"{data['title']} [{data['doc_id']}]")
+    if data.get("source") == "bundled":
+        print(f"  ruta: {data['path']}")
+        print(f"  fuentes: {', '.join(data.get('sources') or []) or '—'}")
+        print(
+            f"  licencia: {data['license']} · "
+            f"verificado: {data.get('last_verified') or '—'}"
+        )
+        return
+    print(f"  url: {data['url']}")
+    print(f"  licencia: {data['license']} · versión: {data['version']} · fecha: {data['fetched_at']}")
+    print(f"  sha256: {data['sha256']}")
+
+
 def _human_benchmark(data: dict) -> None:
     def line(name: str, summary: dict) -> None:
         print(
@@ -211,6 +268,9 @@ def _human_eval(data: dict) -> None:
         f"Eval {summary['status']}: recall@{summary['k']}={summary['recall_at_k']} "
         f"MRR={summary['mrr']} ({summary['evaluable']} evaluables de {summary['cases']})"
     )
+    print(f"Cobertura: {summary['coverage']:.1%} ({summary['evaluable']}/{summary['cases']})")
+    if summary.get("quality_warning"):
+        print(f"Aviso: {summary['quality_warning']}")
 
 
 def _ms(value) -> str:
@@ -356,12 +416,13 @@ def cmd_sync(cfg, args, _trace) -> int:
             )
         except Exception as exc:  # noqa: BLE001 - una fuente no tumba el sync
             errors += 1
-            results.append({"id": src.id, "status": "error", "detail": str(exc)})
+            detail = fetch.redact_error(str(exc), src.url)
+            results.append({"id": src.id, "status": "error", "detail": detail})
             if not args.check:
                 lock["sources"][src.id] = {
                     **(entry or {}),
                     "status": "error",
-                    "error": str(exc),
+                    "error": detail,
                     "checked_at": config.iso_now(),
                 }
             continue
@@ -423,6 +484,18 @@ def cmd_index(cfg, args, _trace) -> int:
                 f"Indexados {d['documents']} documentos ({d['chunks']} chunks); "
                 f"{d['skipped']} sin cambios de {d['candidates']} candidatos."
             ),
+            (
+                print(
+                    f"  Poda: {d['pruned']['documents']} documentos obsoletos "
+                    f"({d['pruned']['chunks']} chunks) eliminados."
+                )
+                if d.get("pruned", {}).get("documents")
+                else (
+                    print(f"  Poda: omitida ({d['pruning']['reason']}).")
+                    if not d.get("pruning", {}).get("applied", True)
+                    else None
+                )
+            ),
             [print(f"  ERROR {item['doc_id']}: {item['error']}") for item in d["errors"]],
             [print(f"  AVISO {warning}") for warning in d.get("warnings", [])],
             (
@@ -438,10 +511,36 @@ def cmd_index(cfg, args, _trace) -> int:
     return 1 if counts["errors"] else 0
 
 
+def _search_bundled(cfg, args, _trace) -> int:
+    """Búsqueda de nivel 0 cuando todavía no hay índice FTS5."""
+    rows = bundled.search_bundled(cfg, args.query, limit=args.limit)
+    _trace.extra.update(
+        {
+            "results": len(rows),
+            "empty": not rows,
+            "documents": len({row["doc_id"] for row in rows}),
+        }
+    )
+    if not args.json:
+        print(
+            "latexkb: aviso: sin índice; se buscan las referencias incluidas en el pack",
+            file=sys.stderr,
+        )
+    data = {
+        "query": args.query,
+        "mode": "bundled",
+        "source": "bundled",
+        "count": len(rows),
+        "results": rows,
+    }
+    _emit(data, args.json, _human_search)
+    return 0
+
+
 def cmd_search(cfg, args, _trace) -> int:
-    conn = _require_index(cfg)
+    conn = _open_index(cfg)
     if conn is None:
-        return 1
+        return _search_bundled(cfg, args, _trace)
     hybrid = bool(args.hybrid or embeddings.Settings.from_config(cfg).search == "hybrid")
     warning = ""
     try:
@@ -477,80 +576,83 @@ def cmd_search(cfg, args, _trace) -> int:
             rows = search.search(conn, args.query, limit=args.limit)
     finally:
         conn.close()
+    attempted = "hybrid" if hybrid else "fts"
+    fallback = None
+    if not rows:
+        # El índice puede existir y no cubrir lo que sí viaja en el pack
+        # (corpus incompleto, fuente retirada, consulta de otra materia):
+        # degradar a las referencias incluidas en vez de devolver vacío.
+        rows = bundled.search_bundled(cfg, args.query, limit=args.limit)
+        fallback = attempted
+    mode = "bundled" if fallback else attempted
     _trace.extra.update(
         {
             "results": len(rows),
             "empty": not rows,
             "documents": len({row["doc_id"] for row in rows}),
+            "fallback": fallback,
         }
     )
     if warning:
         print(f"latexkb: aviso: {warning}", file=sys.stderr)
+    if fallback:
+        print(
+            "latexkb: aviso: el índice no devolvió resultados; "
+            "se buscan las referencias incluidas en el pack",
+            file=sys.stderr,
+        )
     data = {
         "query": args.query,
-        "mode": "hybrid" if hybrid else "fts",
+        "mode": mode,
         "count": len(rows),
         "results": rows,
     }
+    if fallback:
+        data["source"] = "bundled"
+        data["fallback"] = fallback
     if warning:
         data["warning"] = warning
     _emit(data, args.json, _human_search)
     return 0
 
 def cmd_get(cfg, args, _trace) -> int:
-    conn = _require_index(cfg)
-    if conn is None:
-        return 1
-    try:
-        bundle = search.document_bundle(
-            conn, args.doc_id, section=args.section, limit=args.limit
-        )
-    finally:
-        conn.close()
+    bundle = None
+    conn = _open_index(cfg)
+    had_index = conn is not None
+    if conn is not None:
+        try:
+            bundle = search.document_bundle(
+                conn, args.doc_id, section=args.section, limit=args.limit
+            )
+        finally:
+            conn.close()
+    if bundle is None:
+        bundle = bundled.document(cfg, args.doc_id, section=args.section, limit=args.limit)
     if bundle is None:
         _trace.extra.update({"documents": 0, "chunks": 0})
-        print(f"latexkb: documento no indexado: {args.doc_id}", file=sys.stderr)
+        _missing_document(args.doc_id, had_index=had_index)
         return 1
     _trace.extra.update({"documents": 1, "chunks": len(bundle["chunks"])})
-    _emit(
-        bundle,
-        args.json,
-        lambda d: (
-            print(f"# {d['document']['title']} ({d['document']['doc_id']})"),
-            print(f"url: {d['document']['url']}"),
-            print(f"licencia: {d['document']['license']} · versión: {d['document']['version']}"),
-            print(),
-            [
-                print(f"--- [{chunk['section']} · p.{chunk['page']}]\n{chunk['text']}\n")
-                for chunk in d["chunks"]
-            ],
-        ),
-    )
+    _emit(bundle, args.json, _human_get_bundle)
     return 0
 
 
 def cmd_cite(cfg, args, _trace) -> int:
-    conn = _require_index(cfg)
-    if conn is None:
-        return 1
-    try:
-        data = search.citation(conn, args.doc_id)
-    finally:
-        conn.close()
+    data = None
+    conn = _open_index(cfg)
+    had_index = conn is not None
+    if conn is not None:
+        try:
+            data = search.citation(conn, args.doc_id)
+        finally:
+            conn.close()
+    if data is None:
+        data = bundled.citation(cfg, args.doc_id)
     _trace.extra["documents"] = 1 if data is not None else 0
     if data is None:
-        print(f"latexkb: documento no indexado: {args.doc_id}", file=sys.stderr)
+        _missing_document(args.doc_id, had_index=had_index)
         return 1
-    _emit(
-        data,
-        args.json,
-        lambda d: (
-            print(f"{d['title']} [{d['doc_id']}]"),
-            print(f"  url: {d['url']}"),
-            print(f"  licencia: {d['license']} · versión: {d['version']} · fecha: {d['fetched_at']}"),
-            print(f"  sha256: {d['sha256']}"),
-        ),
-    )
+    _emit(data, args.json, _human_citation)
     return 0
 
 
@@ -566,7 +668,7 @@ def cmd_status(cfg, args, _trace) -> int:
                 "kind": src.kind,
                 "priority": src.priority,
                 "update": src.update,
-                "state": registry.source_state(src, entry),
+                "state": registry.source_state(src, entry, cfg.root),
                 "fetched_at": entry.get("fetched_at", ""),
             }
         )
@@ -657,6 +759,14 @@ def cmd_eval(cfg, args, _trace) -> int:
     summary = data["summary"]
     if args.strict:
         if summary["status"] != "ok":
+            return 1
+        if summary["coverage"] < summary["min_coverage"]:
+            print(
+                f"latexkb: cobertura {summary['coverage']:.1%} "
+                f"({summary['evaluable']}/{summary['cases']}) por debajo del mínimo "
+                f"{summary['min_coverage']:.1%}: recall@k y MRR no son representativos",
+                file=sys.stderr,
+            )
             return 1
         if summary["recall_at_k"] < float(cfg.eval_config.get("min_recall", 0.7)):
             return 1
@@ -922,6 +1032,17 @@ HANDLERS = {
 }
 
 
+def _non_negative_int(value: str) -> int:
+    """Tipo argparse para --limit: rechaza negativos en vez de truncar la lista."""
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"entero no válido: {value!r}") from exc
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"debe ser >= 0 (recibido {number})")
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="latexkb",
@@ -938,12 +1059,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local", action="store_true", help="solo fuentes locales de TeX Live")
     p.add_argument("--source", action="append", help="ID de fuente (repetible)")
     p.add_argument("--check", action="store_true", help="comprueba cambios sin escribir")
-    p.add_argument("--limit", type=int, default=None, help="máximo de archivos locales")
+    p.add_argument(
+        "--limit",
+        type=_non_negative_int,
+        default=None,
+        help="máximo de archivos (local o git; 0 = sin tope)",
+    )
     p.add_argument("--strict", action="store_true", help="falla si alguna fuente da error")
     p = sub.add_parser("index", parents=[common], help="construye el índice FTS5")
     p.add_argument("--source", action="append", help="indexa solo estos IDs")
     p.add_argument("--force", action="store_true", help="reindexa aunque no cambie el hash")
-    p.add_argument("--limit", type=int, default=None, help="máximo de archivos locales")
+    p.add_argument(
+        "--limit",
+        type=_non_negative_int,
+        default=None,
+        help="máximo de archivos locales (0 = sin tope)",
+    )
     p.add_argument(
         "--embeddings",
         action="store_true",

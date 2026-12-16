@@ -173,10 +173,27 @@ def save_lock(cfg: config.Config, lock: dict) -> None:
     )
 
 
-def source_state(src: Source, entry: dict | None) -> str:
-    """Estado de frescura de una fuente: missing/stale/fresh/manual/pointer/local."""
+def _locked_path_exists(entry: dict, root: Path) -> bool:
+    """True si el lock apunta a algo que existe bajo la raíz del proyecto."""
+    raw = entry.get("path")
+    if not raw:
+        return False
+    return (root / str(raw)).exists()
+
+
+def source_state(src: Source, entry: dict | None, root: Path) -> str:
+    """Estado de frescura de una fuente: missing/stale/fresh/manual/pointer/local.
+
+    `missing` cubre tanto la ausencia de lock como un lock cuya ruta (archivo o
+    directorio) ya no existe en el corpus: un lock distribuido sin corpus no es
+    "fresco". Una fuente local solo se reporta `local` si su manifiesto es
+    utilizable (raíz presente y manifest_sha guardado).
+    """
     if entry and entry.get("origin") == "local":
-        return "local"
+        locked_root = entry.get("root")
+        if locked_root and entry.get("manifest_sha") and Path(locked_root).is_dir():
+            return "local"
+        return "missing"
     if src.packaging == "pointer-only":
         return "pointer"
     if not entry:
@@ -192,6 +209,8 @@ def source_state(src: Source, entry: dict | None) -> str:
     days = UPDATE_DAYS.get(src.update)
     if days is None:
         return "manual"
+    if not _locked_path_exists(entry, root):
+        return "missing"
     age = (config.utc_now() - fetched).days
     return "fresh" if age <= days else "stale"
 

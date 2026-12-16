@@ -51,11 +51,14 @@ def collect_candidates(
             root = Path(root_value)
             if not root.is_dir():
                 continue
-            limit = (
-                local_limit
-                if local_limit is not None
-                else entry.get("limit") or fetch.DEFAULT_LOCAL_LIMIT
-            )
+            # Precedencia: --limit explícito > límite del lock > default.
+            # 0 es un valor válido (= sin tope) y no debe caer al default.
+            if local_limit is not None:
+                limit = local_limit
+            elif entry.get("limit") is not None:
+                limit = entry["limit"]
+            else:
+                limit = fetch.DEFAULT_LOCAL_LIMIT
             for path in fetch.local_files(root, src.local_glob, limit=limit):
                 relative = path.relative_to(root).as_posix()
                 candidates.append(
@@ -79,6 +82,30 @@ def collect_candidates(
         if not raw_path:
             continue
         path = cfg.root / raw_path
+        if path.is_dir():
+            # Una fuente git copia varios documentos bajo corpus/raw/<id>/:
+            # cada archivo indexable es un candidato con id propio.
+            for document in sorted(
+                item
+                for item in path.rglob("*")
+                if item.is_file() and item.suffix.lower() in fetch.GIT_DOC_SUFFIXES
+            ):
+                relative = document.relative_to(path).as_posix()
+                candidates.append(
+                    Candidate(
+                        doc_id=f"{src.id}/{relative}",
+                        title=relative,
+                        kind=src.kind,
+                        url=str(entry.get("url", src.url)),
+                        license=src.license,
+                        version=str(entry.get("version", "")),
+                        fetched_at=str(entry.get("fetched_at", "")),
+                        priority=src.priority,
+                        path=document,
+                        origin="raw",
+                    )
+                )
+            continue
         if not path.is_file():
             continue
         candidates.append(
@@ -98,6 +125,36 @@ def collect_candidates(
     return candidates
 
 
+def _candidate_set_truncated(
+    sources: list[registry.Source],
+    lock: dict,
+    only: set[str] | None,
+    local_limit: int | None,
+) -> bool:
+    """True si el conjunto de candidatos es parcial y no debe podar el índice.
+
+    `--source` filtra a propósito, y los límites locales (explícito, del lock o
+    el default) pueden dejar fuera documentos que sí están en disco: podar en
+    esos casos borraría documentos válidos.
+    """
+    if only is not None:
+        return True
+    for src in sources:
+        entry = lock["sources"].get(src.id) or {}
+        if entry.get("origin") != "local":
+            continue
+        root_value = entry.get("root")
+        if not root_value or not Path(root_value).is_dir():
+            continue
+        limit = local_limit if local_limit is not None else entry.get("limit")
+        if limit is None:
+            limit = fetch.DEFAULT_LOCAL_LIMIT
+        available = fetch.local_files(Path(root_value), src.local_glob, limit=None)
+        if limit and len(available) > limit:
+            return True
+    return False
+
+
 def build_index(
     cfg: config.Config,
     only: set[str] | None = None,
@@ -113,6 +170,7 @@ def build_index(
     sources = registry.load_registry(cfg)
     lock = registry.load_lock(cfg)
     candidates = collect_candidates(cfg, sources, lock, only=only, local_limit=local_limit)
+    truncated = _candidate_set_truncated(sources, lock, only=only, local_limit=local_limit)
     cfg.corpus_dir.joinpath("text").mkdir(parents=True, exist_ok=True)
     conn = store.connect(cfg)
     counts: dict = {
@@ -120,6 +178,11 @@ def build_index(
         "documents": 0,
         "chunks": 0,
         "skipped": 0,
+        "pruned": {"documents": 0, "chunks": 0},
+        "pruning": {
+            "applied": not truncated,
+            "reason": "conjunto de candidatos truncado" if truncated else "",
+        },
         "errors": [],
         "warnings": [],
     }
@@ -167,6 +230,21 @@ def build_index(
                 counts["errors"].append(
                     {"doc_id": candidate.doc_id, "error": f"{type(exc).__name__}: {exc}"}
                 )
+        if not truncated:
+            # Una indexación completa refleja el corpus actual: lo que ya no es
+            # candidato (archivo borrado, repo re-fetch con menos documentos) se
+            # poda también del índice para que no siga siendo buscable.
+            keep = {candidate.doc_id for candidate in candidates}
+            stale = [
+                document["doc_id"]
+                for document in store.list_documents(conn)
+                if document["doc_id"] not in keep
+            ]
+            if stale:
+                with conn:
+                    for doc_id in stale:
+                        counts["pruned"]["chunks"] += store.delete_document(conn, doc_id)
+                        counts["pruned"]["documents"] += 1
         store.set_meta(conn, "built_at", config.iso_now())
         conn.commit()
         if with_embeddings or embeddings.Settings.from_config(cfg).enabled:

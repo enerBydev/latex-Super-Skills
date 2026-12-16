@@ -2,7 +2,7 @@
 id: ref-06-bibliografia
 title: Bibliografía y citas
 sources: [biblatex, biber, jabref, zotero, tex-se]
-last_verified: 2026-12-10
+last_verified: 2026-12-15
 license: CC-BY-4.0
 ---
 
@@ -64,12 +64,12 @@ latexmk -pdf doc
   address   = {Reading, MA}
 }
 
-@article{lamport1994,
-  author  = {Lamport, Leslie},
-  title   = {LaTeX: A Document Preparation System},
-  journal = {Addison-Wesley},
-  year    = {1994},
-  doi     = {10.0000/example}
+@book{lamport1994,
+  author    = {Lamport, Leslie},
+  title     = {LaTeX: A Document Preparation System},
+  publisher = {Addison-Wesley},
+  year      = {1994},
+  address   = {Reading, MA}
 }
 
 @online{latexproject,
@@ -128,6 +128,32 @@ genéralo localmente y envíalo junto al `.tex`.
 | Acentos rotos | entrada latin-1 con biber | UTF-8 |
 | Entradas duplicadas | misma clave dos veces | deduplica el `.bib` |
 | `\printbibliography` sin salida | `\nocite` ausente y nada citado | cita o `\nocite{*}` |
+
+## No inventes comandos de cita
+
+biblatex trae un conjunto cerrado: `\cite`, `\parencite`, `\textcite`,
+`\footcite`, `\autocite`, `\nocite`, sus plurales (`\cites`,
+`\parencites`…) y variantes documentadas como `\citeauthor`, `\citeyear`,
+`\citetitle` o las formas con `*`. `\textparencite` **no existe**, aunque
+parezca la combinación de `\textcite` y `\parencite`:
+
+```latex
+\documentclass{article}
+\usepackage[backend=biber]{biblatex}
+\begin{document}
+\textparencite{x}
+\end{document}
+```
+
+```text
+./doc.tex:4: Undefined control sequence.
+l.4 \textparencite
+```
+
+Si dudas, consulta el manual (`texdoc biblatex`) o comprueba con
+`texdef -t latex -p biblatex \textparencite` (si tienes texdef): un comando
+que no aparece no existe. No lo inventes: elige el más cercano de la lista
+y compila.
 
 ## Verificación
 

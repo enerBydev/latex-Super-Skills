@@ -147,6 +147,23 @@ def replace_chunks(conn: sqlite3.Connection, doc_id: str, chunks: list[dict]) ->
     return len(chunks)
 
 
+def delete_document(conn: sqlite3.Connection, doc_id: str) -> int:
+    """Elimina un documento con sus chunks, filas FTS y embeddings; devuelve chunks."""
+    chunk_ids = [row[0] for row in conn.execute("SELECT id FROM chunks WHERE doc_id = ?", (doc_id,))]
+    if chunk_ids:
+        conn.executemany(
+            "DELETE FROM chunk_embeddings WHERE chunk_id = ?",
+            [(row_id,) for row_id in chunk_ids],
+        )
+        conn.executemany(
+            "DELETE FROM chunks_fts WHERE rowid = ?",
+            [(row_id,) for row_id in chunk_ids],
+        )
+    conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))
+    conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
+    return len(chunk_ids)
+
+
 def get_document(conn: sqlite3.Connection, doc_id: str) -> dict | None:
     row = conn.execute("SELECT * FROM documents WHERE doc_id = ?", (doc_id,)).fetchone()
     return dict(row) if row else None
@@ -168,6 +185,15 @@ def get_chunks(
     sql += " ORDER BY seq LIMIT ?"
     params.append(limit)
     return [dict(row) for row in conn.execute(sql, params)]
+
+
+def has_documents(conn: sqlite3.Connection) -> bool:
+    """True si el índice tiene al menos un documento (o False si no es válido)."""
+    try:
+        row = conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone()
+    except sqlite3.DatabaseError:
+        return False
+    return row is not None
 
 
 def stats(conn: sqlite3.Connection) -> dict:

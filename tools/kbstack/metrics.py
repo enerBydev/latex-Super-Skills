@@ -13,7 +13,7 @@ def collect(cfg: config.Config, conn=None) -> dict:
     sources = registry.load_registry(cfg)
     lock = registry.load_lock(cfg)
     entries = lock["sources"]
-    states = Counter(registry.source_state(src, entries.get(src.id)) for src in sources)
+    states = Counter(registry.source_state(src, entries.get(src.id), cfg.root) for src in sources)
     kinds = Counter(src.kind for src in sources)
     data = {
         "generated_at": config.iso_now(),

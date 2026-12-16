@@ -47,10 +47,11 @@ def test_get_unknown_document_fails(cli, project):
     assert "no indexado" in proc.stderr
 
 
-def test_search_without_index_fails(cli, project):
+def test_search_without_index_uses_bundled(cli, project):
     proc = cli(project, "search", "tabularray")
-    assert proc.returncode == 1
-    assert "no hay índice" in proc.stderr
+    assert proc.returncode == 0
+    assert "ref-00-fixture" in proc.stdout
+    assert "aviso: sin índice" in proc.stderr
 
 
 def test_status_and_strict(cli, project):
@@ -119,16 +120,33 @@ fetch = "http"
     assert entry["status"] == "fetched"
 
 
-def test_sync_git_is_unsupported_and_status_reports_it(cli, project):
+def test_sync_git_clones_local_repo_and_status_reports_it(cli, project):
+    repo = project.parent / "git-docs"
+    repo.mkdir()
+    (repo / "README.md").write_text("# Biber docs\n\ngitcoverage token\n", encoding="utf-8")
+    (repo / "manual.tex").write_text("\\section{Intro}\n", encoding="utf-8")
+    (repo / "index.html").write_text("<html>página del repo</html>", encoding="utf-8")
+    for command in (
+        ["init", "-q"],
+        ["config", "user.email", "tests@example.invalid"],
+        ["config", "user.name", "Tests"],
+        ["add", "."],
+        ["commit", "-qm", "docs"],
+    ):
+        subprocess.run(["git", *command], cwd=repo, check=True)
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
     registry_path = project / "sources" / "registry.toml"
     registry_path.write_text(
         registry_path.read_text(encoding="utf-8")
-        + """
+        + f"""
 [[source]]
 id = "fixture-git"
 title = "Fixture git"
 kind = "source"
-url = "https://github.com/example/repo"
+url = "file://{repo}"
 license = "MIT"
 priority = "P0"
 update = "monthly"
@@ -138,16 +156,25 @@ fetch = "git"
     )
 
     data = _json(cli(project, "sync", "--source", "fixture-git", "--json"))
-    assert data["results"][0]["status"] == "unsupported"
+    assert data["results"][0]["status"] == "fetched"
 
     lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
     entry = lock["sources"]["fixture-git"]
-    assert entry["status"] == "unsupported"
-    assert "path" not in entry
+    assert entry["status"] == "fetched"
+    assert entry["git_commit"] == head
+    assert entry["path"] == "corpus/raw/fixture-git"
+    assert not (project / "corpus" / "raw" / "fixture-git" / "index.html").exists()
 
     status = _json(cli(project, "status", "--json"))
     row = next(row for row in status["rows"] if row["id"] == "fixture-git")
-    assert row["state"] == "unsupported"
+    assert row["state"] == "fresh"
+
+    check = _json(cli(project, "sync", "--source", "fixture-git", "--check", "--json"))
+    assert check["results"][0]["status"] == "not-modified"
+
+    _json(cli(project, "index", "--json"))
+    found = _json(cli(project, "search", "gitcoverage", "--json"))
+    assert any(row["doc_id"] == "fixture-git/README.md" for row in found["results"])
 
 
 def test_doctor(cli, project):
@@ -254,6 +281,89 @@ def test_eval_strict_fails_when_not_evaluable(cli, project):
     assert cli(project, "eval", "--strict").returncode == 1
 
 
+def test_eval_reports_coverage_and_quality_warning(cli, project):
+    cli(project, "index")
+    (project / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "miss"\nquestion = "zzz"\nexpected = ["no-existe"]\n'
+        '[[case]]\nid = "miss-2"\nquestion = "zzz"\nexpected = ["no-existe-2"]\n',
+        encoding="utf-8",
+    )
+
+    proc = cli(project, "eval")
+    assert proc.returncode == 0
+    assert "Cobertura: 33.3%" in proc.stdout
+    assert "Aviso:" in proc.stdout
+
+    data = _json(cli(project, "eval", "--json"))
+    assert data["summary"]["coverage"] == 0.3333
+    assert data["summary"]["quality_warning"]
+
+
+def test_sync_redacts_query_token_in_lock(cli, project):
+    doc = project / "corpus" / "raw" / "fixture-doc" / "manual.txt"
+    registry_path = project / "sources" / "registry.toml"
+    registry_path.write_text(
+        registry_path.read_text(encoding="utf-8")
+        + f"""
+[[source]]
+id = "fixture-token"
+title = "Fixture token"
+kind = "official-doc"
+url = "file://{doc}?token=supersecret"
+license = "CC-BY-4.0"
+priority = "P2"
+update = "monthly"
+fetch = "http"
+""",
+        encoding="utf-8",
+    )
+
+    _json(cli(project, "sync", "--source", "fixture-token", "--json"))
+
+    lock_text = (project / "sources" / "sources.lock.json").read_text(encoding="utf-8")
+    assert "supersecret" not in lock_text
+    entry = json.loads(lock_text)["sources"]["fixture-token"]
+    assert entry["url"].endswith("?token=***")
+    assert entry["status"] == "fetched"
+
+
+def test_sync_malformed_url_error_is_redacted(cli, project):
+    registry_path = project / "sources" / "registry.toml"
+    registry_path.write_text(
+        registry_path.read_text(encoding="utf-8")
+        + """
+[[source]]
+id = "fixture-malformed"
+title = "Fixture malformed"
+kind = "official-doc"
+url = "https://user:supersecret@/x"
+license = "CC-BY-4.0"
+priority = "P2"
+update = "monthly"
+fetch = "http"
+""",
+        encoding="utf-8",
+    )
+
+    data = _json(cli(project, "sync", "--source", "fixture-malformed", "--json"))
+
+    assert data["results"][0]["status"] == "error"
+    assert "supersecret" not in data["results"][0]["detail"]
+    lock_text = (project / "sources" / "sources.lock.json").read_text(encoding="utf-8")
+    assert "supersecret" not in lock_text
+    entry = json.loads(lock_text)["sources"]["fixture-malformed"]
+    assert entry["status"] == "error"
+    assert "***@" in entry["error"]
+
+
+def test_negative_limit_is_rejected(cli, project):
+    for command in ("sync", "index"):
+        proc = cli(project, command, "--limit", "-1")
+        assert proc.returncode == 2
+        assert ">= 0" in proc.stderr
+
+
 def test_invalid_root_returns_2(cli, tmp_path):
     proc = cli(tmp_path, "version")
     assert proc.returncode == 2
@@ -331,9 +441,71 @@ def test_sync_error_is_reported(cli, project):
     assert "roto" in proc.stdout
 
 
+def test_cli_search_from_arbitrary_cwd_uses_skill_root(tmp_path, monkeypatch):
+    """cd /tmp && python3 <pack>/tools/kb.py search ... debe descubrir la raíz del pack."""
+    monkeypatch.delenv("LATEXKB_ROOT", raising=False)
+    repo = Path(__file__).resolve().parents[1]
+    env = {key: value for key, value in os.environ.items() if key != "LATEXKB_ROOT"}
+    proc = subprocess.run(
+        [sys.executable, str(repo / "tools" / "kb.py"), "search", "tabularray", "--json"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=180,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["results"]
+    assert "raíz de la skill" in proc.stderr
+
+
+def test_sync_local_limit_zero_indexes_every_file(project, tmp_path, monkeypatch, capsys):
+    docs = tmp_path / "texmf-docs"
+    docs.mkdir()
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (docs / name).write_text(
+            f"# {name}\n\nContenido de {name} con tabularray.\n", encoding="utf-8"
+        )
+    monkeypatch.setenv("TEXMFDOCDIR", str(docs))
+    monkeypatch.setattr(fetch, "DEFAULT_LOCAL_LIMIT", 1)
+
+    assert cli.main(["sync", "--local", "--limit", "0", "--json"]) == 0
+    capsys.readouterr()
+    lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
+    assert lock["sources"]["fixture-local"]["limit"] == 0
+    assert lock["sources"]["fixture-local"]["files"] == 3
+
+    assert cli.main(["index", "--json"]) == 0
+    counts = json.loads(capsys.readouterr().out)
+    # manual.txt de fixture-doc + los tres archivos locales, sin tope.
+    assert counts["candidates"] == 4
+    assert counts["documents"] == 4
+
+
 def test_metrics_writes_report(cli, project):
     assert cli(project, "metrics").returncode == 0
     assert (project / "reports" / "metrics.json").is_file()
+
+
+def test_eval_strict_fails_below_min_coverage(cli, project):
+    cli(project, "index")
+    (project / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "miss"\nquestion = "zzz"\nexpected = ["no-existe"]\n'
+        '[[case]]\nid = "miss-2"\nquestion = "zzz"\nexpected = ["no-existe-2"]\n',
+        encoding="utf-8",
+    )
+
+    proc = cli(project, "eval", "--strict")
+    assert proc.returncode == 1
+    assert "cobertura" in proc.stderr
+    assert "mínimo" in proc.stderr
+    assert cli(project, "eval").returncode == 0
+
+
+def test_eval_strict_passes_with_full_coverage(cli, project):
+    cli(project, "index")
+    assert cli(project, "eval", "--strict").returncode == 0
 
 
 def test_eval_strict_fails_below_min_recall(cli, project):

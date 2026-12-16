@@ -6,7 +6,7 @@ description: >
   diseñar, arreglar o estilizar tablas profesionales.
   Use for LaTeX tables: booktabs, tabularray, longtable, multirow, siunitx S
   columns and table layout.
-version: 0.1.0
+version: 0.3.0
 requires: [latex-super-skills]
 related: [latex-math]
 sources: [tabularray, siunitx, latex-companion, texlive-local, tex-se]
@@ -26,6 +26,7 @@ sources: [tabularray, siunitx, latex-companion, texlive-local, tex-se]
 \usepackage{booktabs}
 \usepackage{tabularray}
 \usepackage{siunitx}
+\UseTblrLibrary{siunitx}
 
 % clásica, profesional
 \begin{table}[htbp]
@@ -47,10 +48,10 @@ sources: [tabularray, siunitx, latex-companion, texlive-local, tex-se]
   \centering
   \caption{Comparativa}
   \begin{tblr}{
-    colspec = {l S[table-format=1.2] r},
+    colspec = {l S[table-format=4.1] r},
     hlines, vlines,
   }
-    Paquete & Versión & Uso \\
+    Paquete & {Versión} & Uso \\
     booktabs & 1.6 & tablas \\
     tabularray & 2024.1 & tablas \\
   \end{tblr}

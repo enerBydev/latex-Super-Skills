@@ -6,7 +6,7 @@ description: >
   preparar charlas, clases o defensas en diapositivas.
   Use for beamer slides: frames, overlays, themes, columns, speaker notes,
   handout mode and presentation figures.
-version: 0.1.0
+version: 0.3.0
 requires: [latex-super-skills]
 related: [latex-graphics, latex-paper]
 sources: [beamer, pgf-tikz, latex-project-docs, texlive-local, overleaf-learn]

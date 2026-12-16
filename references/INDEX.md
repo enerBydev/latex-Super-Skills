@@ -26,6 +26,6 @@ Verificado: 2026-12-13 · Fuente de verdad: cada archivo declara `sources:` y
 
 ## Reglas
 
-- Carga solo la referencia que la tarea necesita (máximo dos skills).
+- Carga solo la referencia que la tarea necesita (máximo dos módulos de dominio).
 - Si la referencia y el manual local discrepan, gana el manual local.
 - Si falta un tema: `python3 tools/kb.py report "hueco: ..."`.

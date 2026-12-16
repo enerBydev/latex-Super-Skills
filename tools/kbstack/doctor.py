@@ -6,7 +6,7 @@ import shutil
 import sqlite3
 import sys
 
-from . import config, embeddings, registry, store
+from . import config, embeddings, evals, registry, store
 
 TOOLS = {
     "pdftotext": "normalización de PDF",
@@ -57,7 +57,7 @@ def run(cfg: config.Config) -> dict:
             f"{len(lock['sources'])} entradas"
             + (f", {len(unknown)} huérfanas" if unknown else ""),
         )
-        states = [registry.source_state(src, lock["sources"].get(src.id)) for src in sources]
+        states = [registry.source_state(src, lock["sources"].get(src.id), cfg.root) for src in sources]
         stale = states.count("stale")
         missing = states.count("missing")
         if stale or missing:
@@ -80,6 +80,28 @@ def run(cfg: config.Config) -> dict:
                     "ok" if stats["documents"] else "warn",
                     f"{stats['documents']} docs, {stats['chunks']} chunks",
                 )
+                try:
+                    evaluated = evals.coverage(cfg, conn)
+                except evals.EvalError as exc:
+                    add("eval-coverage", "warn", f"golden inválido: {exc}")
+                else:
+                    if not evaluated["cases"]:
+                        add("eval-coverage", "warn", "sin casos en evals/golden.toml")
+                    elif evaluated["quality_warning"]:
+                        add(
+                            "eval-coverage",
+                            "warn",
+                            f"{evaluated['evaluable']}/{evaluated['cases']} casos "
+                            f"({evaluated['coverage']:.0%}): rellena fuentes P0/P1 "
+                            "o ejecuta sync/index",
+                        )
+                    else:
+                        add(
+                            "eval-coverage",
+                            "ok",
+                            f"{evaluated['evaluable']}/{evaluated['cases']} casos "
+                            f"({evaluated['coverage']:.0%})",
+                        )
         except Exception as exc:  # noqa: BLE001
             add("index", "fail", str(exc))
         finally:
