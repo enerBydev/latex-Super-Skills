@@ -233,7 +233,18 @@ def run(cfg: config.Config, skip_manifest: bool = False) -> dict:
             )
             checks["manifest"] = {"skipped": True, "reason": "docs/public ausente"}
         elif not manifest_path.is_file():
-            add("manifest", "error", "falta docs/public/FILE-MANIFEST.md (¿submódulo sin inicializar?)")
+            # docs/public vacío: submódulo sin inicializar. Sin .git es un
+            # árbol distribuido (contexto empaquetado): avisar y omitir; en un
+            # repo real es un problema que hay que corregir.
+            if not (cfg.root / ".git").exists():
+                add(
+                    "manifest",
+                    "warn",
+                    "docs/public vacío (contexto empaquetado): se omite la comprobación del manifiesto",
+                )
+                checks["manifest"] = {"skipped": True, "reason": "docs/public vacío"}
+            else:
+                add("manifest", "error", "falta docs/public/FILE-MANIFEST.md (¿submódulo sin inicializar?)")
         else:
             listed = parse_manifest(manifest_path)
             actual = repo_files(cfg.root)

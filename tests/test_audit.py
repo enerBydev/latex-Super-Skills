@@ -123,9 +123,23 @@ def test_public_docs_absent_skips_manifest_with_note(cfg):
 
 
 def test_missing_manifest_file(cfg):
+    # Contexto repo (hay .git): un submódulo sin inicializar es un error real.
+    (cfg.root / ".git").write_text("gitdir: /ruta/al/worktree\n", encoding="utf-8")
     (cfg.root / "docs" / "public" / "FILE-MANIFEST.md").unlink()
     result = audit.run(cfg)
     assert any("FILE-MANIFEST" in item["message"] for item in _findings(result, "manifest"))
+
+
+def test_packaged_empty_public_docs_skips_manifest(cfg):
+    """Árbol distribuido (sin .git, docs/public vacío): avisar y omitir."""
+    (cfg.root / "docs" / "public" / "FILE-MANIFEST.md").unlink()
+    result = audit.run(cfg)
+    assert result["ok"], result["findings"]
+    assert result["checks"]["manifest"] == {"skipped": True, "reason": "docs/public vacío"}
+    notes = _findings(result, "manifest")
+    assert len(notes) == 1
+    assert notes[0]["severity"] == "warn"
+    assert "contexto empaquetado" in notes[0]["message"]
 
 
 def test_manifest_toml_missing_warns(cfg):
