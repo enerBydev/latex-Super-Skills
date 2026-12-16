@@ -79,6 +79,30 @@ def collect_candidates(
         if not raw_path:
             continue
         path = cfg.root / raw_path
+        if path.is_dir():
+            # Una fuente git copia varios documentos bajo corpus/raw/<id>/:
+            # cada archivo indexable es un candidato con id propio.
+            for document in sorted(
+                item
+                for item in path.rglob("*")
+                if item.is_file() and item.suffix.lower() in fetch.GIT_DOC_SUFFIXES
+            ):
+                relative = document.relative_to(path).as_posix()
+                candidates.append(
+                    Candidate(
+                        doc_id=f"{src.id}/{relative}",
+                        title=relative,
+                        kind=src.kind,
+                        url=str(entry.get("url", src.url)),
+                        license=src.license,
+                        version=str(entry.get("version", "")),
+                        fetched_at=str(entry.get("fetched_at", "")),
+                        priority=src.priority,
+                        path=document,
+                        origin="raw",
+                    )
+                )
+            continue
         if not path.is_file():
             continue
         candidates.append(

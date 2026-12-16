@@ -119,10 +119,11 @@ El benchmark reporta recall@k, MRR, latencia media/p95 y el coste de indexado
 `chunk_embeddings` del mismo SQLite; `latexkb audit` y `validate` no dependen
 de ellos.
 
-Las fuentes con `fetch = "git"` no se descargan: `latexkb sync` las marca como
-`unsupported` en el lock y en `status` (nunca indexa la página HTML del
-repositorio). Consulta su documentación publicada o clona el repositorio por tu
-cuenta.
+Las fuentes con `fetch = "git"` se clonan en modo superficial (`--depth 1`,
+una sola rama, sin tags) y solo se copia su documentación indexable (`*.pdf`,
+`*.tex`, `*.md`, `*.txt`) a `corpus/raw/<id>/`; el HTML de la página del
+repositorio nunca se indexa. El lock guarda el commit (`git_commit`) y
+`sync --check` compara el HEAD remoto con `git ls-remote` sin escribir nada.
 
 ## Instalación en agentes
 

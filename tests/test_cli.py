@@ -120,16 +120,33 @@ fetch = "http"
     assert entry["status"] == "fetched"
 
 
-def test_sync_git_is_unsupported_and_status_reports_it(cli, project):
+def test_sync_git_clones_local_repo_and_status_reports_it(cli, project):
+    repo = project.parent / "git-docs"
+    repo.mkdir()
+    (repo / "README.md").write_text("# Biber docs\n\ngitcoverage token\n", encoding="utf-8")
+    (repo / "manual.tex").write_text("\\section{Intro}\n", encoding="utf-8")
+    (repo / "index.html").write_text("<html>página del repo</html>", encoding="utf-8")
+    for command in (
+        ["init", "-q"],
+        ["config", "user.email", "tests@example.invalid"],
+        ["config", "user.name", "Tests"],
+        ["add", "."],
+        ["commit", "-qm", "docs"],
+    ):
+        subprocess.run(["git", *command], cwd=repo, check=True)
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
     registry_path = project / "sources" / "registry.toml"
     registry_path.write_text(
         registry_path.read_text(encoding="utf-8")
-        + """
+        + f"""
 [[source]]
 id = "fixture-git"
 title = "Fixture git"
 kind = "source"
-url = "https://github.com/example/repo"
+url = "file://{repo}"
 license = "MIT"
 priority = "P0"
 update = "monthly"
@@ -139,16 +156,25 @@ fetch = "git"
     )
 
     data = _json(cli(project, "sync", "--source", "fixture-git", "--json"))
-    assert data["results"][0]["status"] == "unsupported"
+    assert data["results"][0]["status"] == "fetched"
 
     lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
     entry = lock["sources"]["fixture-git"]
-    assert entry["status"] == "unsupported"
-    assert "path" not in entry
+    assert entry["status"] == "fetched"
+    assert entry["git_commit"] == head
+    assert entry["path"] == "corpus/raw/fixture-git"
+    assert not (project / "corpus" / "raw" / "fixture-git" / "index.html").exists()
 
     status = _json(cli(project, "status", "--json"))
     row = next(row for row in status["rows"] if row["id"] == "fixture-git")
-    assert row["state"] == "unsupported"
+    assert row["state"] == "fresh"
+
+    check = _json(cli(project, "sync", "--source", "fixture-git", "--check", "--json"))
+    assert check["results"][0]["status"] == "not-modified"
+
+    _json(cli(project, "index", "--json"))
+    found = _json(cli(project, "search", "gitcoverage", "--json"))
+    assert any(row["doc_id"] == "fixture-git/README.md" for row in found["results"])
 
 
 def test_doctor(cli, project):
@@ -253,6 +279,25 @@ def test_eval_strict_fails_when_not_evaluable(cli, project):
         '[[case]]\nid = "x"\nquestion = "zzz"\nexpected = ["no-existe"]\n', encoding="utf-8"
     )
     assert cli(project, "eval", "--strict").returncode == 1
+
+
+def test_eval_reports_coverage_and_quality_warning(cli, project):
+    cli(project, "index")
+    (project / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "miss"\nquestion = "zzz"\nexpected = ["no-existe"]\n'
+        '[[case]]\nid = "miss-2"\nquestion = "zzz"\nexpected = ["no-existe-2"]\n',
+        encoding="utf-8",
+    )
+
+    proc = cli(project, "eval")
+    assert proc.returncode == 0
+    assert "Cobertura: 33.3%" in proc.stdout
+    assert "Aviso:" in proc.stdout
+
+    data = _json(cli(project, "eval", "--json"))
+    assert data["summary"]["coverage"] == 0.3333
+    assert data["summary"]["quality_warning"]
 
 
 def test_invalid_root_returns_2(cli, tmp_path):

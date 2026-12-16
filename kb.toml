@@ -16,6 +16,8 @@ pack_tokens = 40000
 [eval]
 k = 5
 min_recall = 0.7
+# Aviso de calidad si menos de la mitad del golden set es evaluable.
+min_coverage = 0.5
 
 [sync]
 timeout_seconds = 30

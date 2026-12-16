@@ -72,6 +72,36 @@ def test_doctor_reports_embeddings_backend(cfg, monkeypatch):
     assert check["detail"] == "fastembed no instalado"
 
 
+def test_doctor_eval_coverage_ok(cfg):
+    index.build_index(cfg)
+    data = doctor.run(cfg)
+    check = _checks(data)["eval-coverage"]
+    assert check["status"] == "ok"
+    assert "2/2" in check["detail"]
+
+
+def test_doctor_warns_low_eval_coverage(cfg):
+    index.build_index(cfg)
+    (cfg.root / "evals" / "golden.toml").write_text(
+        '[[case]]\nid = "hit"\nquestion = "tabularray"\nexpected = ["fixture-doc"]\n'
+        '[[case]]\nid = "miss"\nquestion = "zzz"\nexpected = ["no-existe"]\n'
+        '[[case]]\nid = "miss-2"\nquestion = "zzz"\nexpected = ["no-existe-2"]\n',
+        encoding="utf-8",
+    )
+    data = doctor.run(cfg)
+    check = _checks(data)["eval-coverage"]
+    assert check["status"] == "warn"
+    assert "1/3" in check["detail"]
+    assert "P0/P1" in check["detail"]
+
+
+def test_doctor_warns_without_golden_cases(cfg):
+    index.build_index(cfg)
+    (cfg.root / "evals" / "golden.toml").unlink()
+    data = doctor.run(cfg)
+    assert _checks(data)["eval-coverage"]["status"] == "warn"
+
+
 def test_doctor_warns_when_index_connection_is_none(cfg, monkeypatch):
     index.build_index(cfg)
     monkeypatch.setattr(doctor.store, "connect_readonly", lambda cfg: None)

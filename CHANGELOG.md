@@ -14,6 +14,12 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Añadido
 
+- Adquisición: `fetch = "git"` clona en superficial y copia solo documentación
+  indexable (`*.pdf`, `*.tex`, `*.md`, `*.txt`); respeta timeout/max_bytes,
+  guarda `git_commit` en el lock y `--check` usa `git ls-remote` (F-05).
+- Evaluación: el resumen de `eval` expone `coverage` y `quality_warning`, y
+  `doctor` avisa cuando la cobertura del golden set es baja, en vez de dar un
+  recall@k = 1.0 con dos casos por representativo (F-05).
 - Referencias: caso verificado de KOMA-Script + babel español (`numbers=noenddot`
   reañadido por babel; arreglo `es-nosectiondot`) y lista cerrada de comandos de
   cita de biblatex con el contraejemplo `\textparencite` (F-07).

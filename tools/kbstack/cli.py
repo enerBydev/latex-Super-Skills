@@ -268,6 +268,9 @@ def _human_eval(data: dict) -> None:
         f"Eval {summary['status']}: recall@{summary['k']}={summary['recall_at_k']} "
         f"MRR={summary['mrr']} ({summary['evaluable']} evaluables de {summary['cases']})"
     )
+    print(f"Cobertura: {summary['coverage']:.1%} ({summary['evaluable']}/{summary['cases']})")
+    if summary.get("quality_warning"):
+        print(f"Aviso: {summary['quality_warning']}")
 
 
 def _ms(value) -> str:

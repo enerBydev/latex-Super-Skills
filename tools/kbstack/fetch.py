@@ -1,4 +1,4 @@
-"""Adquisición de fuentes: HTTP condicional, archivos locales y TeX Live."""
+"""Adquisición de fuentes: HTTP condicional, archivos locales, git y TeX Live."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,6 +34,10 @@ MIME_SUFFIXES = {
 # scripts/benchmark_index.py: 400 cubre TinyTeX completo (115 archivos) en ~1 min
 # y acota una instalación completa. Un --limit explícito (0 = sin tope) manda.
 DEFAULT_LOCAL_LIMIT = 400
+
+# Extensiones que se copian de un repositorio git. Nunca se indexa el HTML de la
+# página del repositorio: solo documentación ya versionada en el árbol.
+GIT_DOC_SUFFIXES = {".pdf", ".tex", ".md", ".txt"}
 
 
 class FetchError(RuntimeError):
@@ -150,6 +155,62 @@ def _manifest_sha(files: list[Path], root: Path) -> str:
     return digest.hexdigest()
 
 
+def _git(args: list[str], cwd: Path | None = None, timeout: int = 30) -> str:
+    """Ejecuta git sin permitir prompts interactivos y devuelve stdout."""
+    if shutil.which("git") is None:
+        raise FetchError("git no está instalado")
+    try:
+        proc = subprocess.run(
+            ["git", *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise FetchError(f"git {args[0]} superó el timeout de {timeout}s") from exc
+    except OSError as exc:
+        raise FetchError(f"no se pudo ejecutar git: {exc}") from exc
+    if proc.returncode != 0:
+        lines = (proc.stderr or proc.stdout or "").strip().splitlines()
+        reason = lines[-1] if lines else f"código {proc.returncode}"
+        raise FetchError(f"git {args[0]} falló: {reason}")
+    return proc.stdout.strip()
+
+
+def _git_head(url: str, timeout: int) -> str:
+    """Commit de HEAD remoto sin clonar (para --check)."""
+    for line in _git(["ls-remote", "--quiet", url, "HEAD"], timeout=timeout).splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == "HEAD":
+            return parts[0].lower()
+    raise FetchError(f"no se pudo resolver HEAD de {url}")
+
+
+def _git_doc_files(repo: Path) -> list[Path]:
+    """Documentación indexable del clon, ordenada y sin symlinks."""
+    return sorted(
+        path
+        for path in repo.rglob("*")
+        if path.is_file()
+        and not path.is_symlink()
+        and ".git" not in path.relative_to(repo).parts
+        and path.suffix.lower() in GIT_DOC_SUFFIXES
+    )
+
+
+def _content_manifest(files: list[Path], root: Path) -> str:
+    """SHA-256 determinista del contenido (ruta + bytes de cada archivo)."""
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(path.relative_to(root).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def fetch_source(
     cfg: config.Config,
     src: registry.Source,
@@ -169,21 +230,7 @@ def fetch_source(
             extra={"packaging": "pointer-only"},
         )
     if src.fetch == "git":
-        detail = (
-            "fetch=git no implementado: latexkb no clona repositorios; "
-            "usa la documentación publicada de la fuente"
-        )
-        return FetchResult(
-            status="unsupported",
-            source_id=src.id,
-            detail=detail,
-            extra={
-                "status": "unsupported",
-                "fetch": "git",
-                "detail": detail,
-                "checked_at": config.iso_now(),
-            },
-        )
+        return _fetch_git(cfg, src, entry, check_only, limit)
 
     timeout = int(cfg.sync_config.get("timeout_seconds", 30))
     max_bytes = int(cfg.sync_config.get("max_bytes", 50 * 1024 * 1024))
@@ -308,3 +355,110 @@ def _fetch_local(
         detail=f"{len(files)} archivos bajo {root}",
         extra=updated,
     )
+
+
+def _fetch_git(
+    cfg: config.Config,
+    src: registry.Source,
+    entry: dict,
+    check_only: bool,
+    limit: int | None,
+) -> FetchResult:
+    """Clona shallow un repo y copia solo su documentación indexable.
+
+    Límites: timeout_seconds para git y max_bytes para lo copiado. Un clon que
+    supera el tope no deja corpus parcial. En --check no se escribe nada: solo se
+    compara el HEAD remoto (git ls-remote) con el commit del lock.
+    """
+    timeout = int(cfg.sync_config.get("timeout_seconds", 30))
+    max_bytes = int(cfg.sync_config.get("max_bytes", 50 * 1024 * 1024))
+    target_dir = cfg.corpus_dir / "raw" / src.id
+
+    if check_only:
+        head = _git_head(src.url, timeout)
+        locked = str(entry.get("git_commit") or "").lower()
+        changed = head != locked or not target_dir.is_dir()
+        status = "would-update" if changed else "not-modified"
+        return FetchResult(
+            status=status,
+            source_id=src.id,
+            detail=f"HEAD {head[:12]}",
+            extra={
+                "status": status,
+                "fetch": "git",
+                "url": src.url,
+                "git_commit": head,
+                "checked_at": config.iso_now(),
+            },
+        )
+
+    with tempfile.TemporaryDirectory(prefix="latexkb-git-") as tmp:
+        repo = Path(tmp) / "repo"
+        _git(
+            [
+                "clone",
+                "--depth", "1",
+                "--single-branch",
+                "--no-tags",
+                "--quiet",
+                src.url,
+                str(repo),
+            ],
+            timeout=timeout,
+        )
+        commit = _git(["rev-parse", "HEAD"], cwd=repo, timeout=timeout).lower()
+        files = _git_doc_files(repo)
+        if limit:
+            files = files[:limit]
+        total = sum(path.stat().st_size for path in files)
+        if total > max_bytes:
+            raise FetchError(
+                f"clon git demasiado grande: {total} bytes > máximo {max_bytes} bytes: {src.url}"
+            )
+        if not files:
+            shutil.rmtree(target_dir, ignore_errors=True)
+            detail = "sin documentos indexables (.pdf/.tex/.md/.txt) en el repositorio"
+            return FetchResult(
+                status="skipped",
+                source_id=src.id,
+                detail=detail,
+                extra={
+                    "status": "skipped",
+                    "fetch": "git",
+                    "url": src.url,
+                    "git_commit": commit,
+                    "files": 0,
+                    "bytes": 0,
+                    "detail": detail,
+                    "checked_at": config.iso_now(),
+                },
+            )
+        shutil.rmtree(target_dir, ignore_errors=True)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for path in files:
+            destination = target_dir / path.relative_to(repo)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, destination)
+        sha = _content_manifest(files, repo)
+        relative = target_dir.relative_to(cfg.root).as_posix()
+        meta = {
+            "url": src.url,
+            "fetch": "git",
+            "git_commit": commit,
+            "version": commit[:12],
+            "files": len(files),
+            "bytes": total,
+            "sha256": sha,
+            "path": relative,
+            "fetched_at": config.iso_now(),
+            "status": "fetched",
+        }
+        return FetchResult(
+            status="fetched",
+            source_id=src.id,
+            path=relative,
+            sha256=sha,
+            version=commit[:12],
+            detail=f"{len(files)} archivos ({total} bytes) @ {commit[:12]}",
+            extra=meta,
+        )
