@@ -1,4 +1,10 @@
-## [Unreleased]
+# Changelog
+
+Todas las cambios notables de este proyecto se documentan aquí.
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
+versionado [SemVer](https://semver.org/lang/es/).
+
+## [0.3.1] - 2026-12-15
 
 ### Conocimiento
 
