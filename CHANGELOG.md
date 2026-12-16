@@ -8,6 +8,13 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- CLI: `search`/`get`/`cite` degradan a las referencias empaquetadas cuando no
+  hay índice (o está vacío), de modo que la recuperación determinista funciona
+  en una instalación recién hecha; las consultas compuestas (`tikz-cd`) se
+  tokenizan como el texto (F-02).
+
+### Corregido
+
 - Router y adapters: los módulos de dominio se leen como archivos
   (`skills/<nombre>/SKILL.md`); solo `latex-super-skills` se registra como
   skill. Se prohíbe invocar la herramienta de skills con los módulos y se fija
