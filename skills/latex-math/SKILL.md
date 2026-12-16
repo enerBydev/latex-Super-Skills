@@ -6,7 +6,7 @@ description: >
   unicode-math y unidades siunitx. Úsala para escribir o depurar fórmulas.
   Use for LaTeX math: equations, align, cases, matrices, operators, amsmath,
   mathtools, unicode-math and siunitx.
-version: 0.2.3
+version: 0.3.0
 requires: [latex-super-skills]
 related: [latex-tables]
 sources: [ams-tex, unicode-math, siunitx, more-math-into-latex, tex-se]
