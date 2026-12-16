@@ -6,7 +6,7 @@ description: >
   construir un ejemplo mínimo reproducible. Úsala cuando algo no compila.
   Use for LaTeX debugging: log analysis, compile errors, overfull boxes,
   missing fonts, biber failures and minimal working examples.
-version: 0.2.3
+version: 0.3.0
 requires: [latex-super-skills]
 related: [latex-core, latex-bib, latex-graphics]
 sources: [tex-faq, tex-se, chktex, latexmk, latex-project-docs]

@@ -4,52 +4,9 @@ Todas las cambios notables de este proyecto se documentan aquí.
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
 versionado [SemVer](https://semver.org/lang/es/).
 
-## [Unreleased]
-
-### Corregido
-
-- Búsqueda: si el índice no devuelve nada, se consultan las referencias
-  empaquetadas (CLI y MCP), sin alterar el ranking de los aciertos indexados;
-  `index` poda documentos obsoletos solo cuando el conjunto de candidatos
-  está completo (G-05).
-
-### Corregido
-
-- CLI/MCP encuentran la raíz del pack desde cualquier directorio (con aviso),
-  `status` ya no marca `fresh` fuentes cuyo corpus no existe, `manual` no se
-  descarga por HTTP (`api` se marca no soportado) y `--limit 0` significa “sin
-  tope” también al indexar (G-04).
-
-### Corregido
-
-- MCP: `kb_search`/`kb_get`/`kb_cite` degradan a las referencias empaquetadas
-  cuando no hay índice, igual que el CLI (G-02).
-- `eval --strict` falla cuando la cobertura de casos evaluables es menor que
-  `[eval].min_coverage` (G-02).
-- `audit` funciona en el tarball de release: si `docs/public` no está, avisa y
-  omite el manifiesto en vez de fallar (G-02).
-
-### Corregido
-
-- Instalación: todos los targets instalan el pack en una ruta estable y los
-  adapters reciben la ruta real (`{{SKILL_ROOT}}` resuelto), de modo que las
-  instrucciones ya no apuntan a un `SKILL.md` inexistente; Cursor y Copilot
-  avisan si `--dest` es el home (G-01).
-
-### Corregido
-
-- Referencias y módulo de tablas: las recetas `tblr` con columna `S` cargan
-  `siunitx` (`\UseTblrLibrary{siunitx}`) y llevan la cabecera entre llaves;
-  un test de compilación las cubre (G-03).
-
-### Corregido
-
-- Versión: `VERSION` es la única fuente; `__version__` la deriva (falla en voz
-  alta si falta), frontmatter de router y módulos alineado, README y Makefile
-  sin duplicados ni versiones obsoletas (F-06).
+## [0.3.0] - 2026-12-15
 
 ### Añadido
-
 - Adquisición: `fetch = "git"` clona en superficial y copia solo documentación
   indexable (`*.pdf`, `*.tex`, `*.md`, `*.txt`); respeta timeout/max_bytes,
   guarda `git_commit` en el lock y `--check` usa `git ls-remote` (F-05).
@@ -61,21 +18,38 @@ versionado [SemVer](https://semver.org/lang/es/).
   cita de biblatex con el contraejemplo `\textparencite` (F-07).
 
 ### Corregido
-
+- Búsqueda: si el índice no devuelve nada, se consultan las referencias
+  empaquetadas (CLI y MCP), sin alterar el ranking de los aciertos indexados;
+  `index` poda documentos obsoletos solo cuando el conjunto de candidatos
+  está completo (G-05).
+- CLI/MCP encuentran la raíz del pack desde cualquier directorio (con aviso),
+  `status` ya no marca `fresh` fuentes cuyo corpus no existe, `manual` no se
+  descarga por HTTP (`api` se marca no soportado) y `--limit 0` significa “sin
+  tope” también al indexar (G-04).
+- MCP: `kb_search`/`kb_get`/`kb_cite` degradan a las referencias empaquetadas
+  cuando no hay índice, igual que el CLI (G-02).
+- `eval --strict` falla cuando la cobertura de casos evaluables es menor que
+  `[eval].min_coverage` (G-02).
+- `audit` funciona en el tarball de release: si `docs/public` no está, avisa y
+  omite el manifiesto en vez de fallar (G-02).
+- Instalación: todos los targets instalan el pack en una ruta estable y los
+  adapters reciben la ruta real (`{{SKILL_ROOT}}` resuelto), de modo que las
+  instrucciones ya no apuntan a un `SKILL.md` inexistente; Cursor y Copilot
+  avisan si `--dest` es el home (G-01).
+- Referencias y módulo de tablas: las recetas `tblr` con columna `S` cargan
+  `siunitx` (`\UseTblrLibrary{siunitx}`) y llevan la cabecera entre llaves;
+  un test de compilación las cubre (G-03).
+- Versión: `VERSION` es la única fuente; `__version__` la deriva (falla en voz
+  alta si falta), frontmatter de router y módulos alineado, README y Makefile
+  sin duplicados ni versiones obsoletas (F-06).
 - Referencias: entrada de Lamport corregida a `@book` (sin DOI ficticio) y
   `qpdf --check` ya no se presenta como verificación PDF/A: veraPDF valida la
   conformidad, qpdf solo la integridad y `pdffonts`/`pdfinfo` las fuentes y
   metadatos (F-03, F-04).
-
-### Corregido
-
 - CLI: `search`/`get`/`cite` degradan a las referencias empaquetadas cuando no
   hay índice (o está vacío), de modo que la recuperación determinista funciona
   en una instalación recién hecha; las consultas compuestas (`tikz-cd`) se
   tokenizan como el texto (F-02).
-
-### Corregido
-
 - Router y adapters: los módulos de dominio se leen como archivos
   (`skills/<nombre>/SKILL.md`); solo `latex-super-skills` se registra como
   skill. Se prohíbe invocar la herramienta de skills con los módulos y se fija
