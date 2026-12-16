@@ -19,7 +19,7 @@ min_recall = 0.7
 
 [sync]
 timeout_seconds = 30
-user_agent = "latex-Super-Skills/0.1 (+https://github.com/enerBydev/latex-Super-Skills)"
+user_agent = "latex-Super-Skills (+https://github.com/enerBydev/latex-Super-Skills)"
 max_bytes = 52428800
 
 # OCR opcional para PDFs escaneados: requiere tesseract y pdftoppm (poppler).

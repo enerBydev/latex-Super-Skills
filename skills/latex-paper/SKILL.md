@@ -6,7 +6,7 @@ description: >
   respuesta a revisores y arXiv.
   Use for academic papers: journal/conference classes, authors, abstract,
   sections, figures, tables, citations, submission, rebuttal and arXiv.
-version: 0.1.0
+version: 0.2.3
 requires: [latex-super-skills]
 related: [latex-bib, latex-tables, latex-thesis]
 sources: [ctan, latex-project-docs, biblatex, biber, overleaf-learn, tex-se]

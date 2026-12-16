@@ -5,7 +5,7 @@ Super Skill de LaTeX universal, viva y auto-actualizable para agentes de IA
 Cloud), con una base de conocimiento local-first y un pipeline de verificación
 ejecutable: **Monitorear · Medir · Trazar · Observar · Testear**.
 
-> Estado: **v0.2.0**. Router + 9 módulos de dominio, 18 referencias,
+> Estado: **v0.2.3**. Router + 9 módulos de dominio, 18 referencias,
 > CLI `latexkb` sin dependencias, índice FTS5, servidor MCP y CI completo.
 
 [![CI](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml/badge.svg)](https://github.com/enerBydev/latex-Super-Skills/actions/workflows/ci.yml)
@@ -146,9 +146,11 @@ consecutivos no coinciden byte a byte.
 
 ```bash
 make package
-sha256sum -c dist/latex-super-skills-0.1.0.tar.gz.sha256
-tar -xzf dist/latex-super-skills-0.1.0.tar.gz
-cd latex-super-skills-0.1.0
+VERSION=$(cat VERSION)
+cd dist
+sha256sum -c latex-super-skills-$VERSION.tar.gz.sha256
+tar -xzf latex-super-skills-$VERSION.tar.gz
+cd latex-super-skills-$VERSION
 bash scripts/install.sh --target claude --dest "$HOME"
 ```
 
