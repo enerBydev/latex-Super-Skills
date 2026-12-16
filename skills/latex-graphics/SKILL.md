@@ -6,7 +6,7 @@ description: >
   insertar o depurar figuras y diagramas.
   Use for LaTeX graphics: graphicx, TikZ, pgfplots, subfigures, PSTricks,
   Asymptote, SVG and Inkscape export.
-version: 0.3.0
+version: 0.3.1
 requires: [latex-super-skills]
 related: [latex-math]
 sources: [pgf-tikz, pstricks, asymptote, dvisvgm, texample, pgfplots-gallery]
