@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### Corregido
+
+- `audit`: un árbol distribuido (sin `.git`) con `docs/public` vacío avisa y
+  omite el manifiesto en vez de fallar; en un repo real sigue siendo error.
+
 # Changelog
 
 Todas las cambios notables de este proyecto se documentan aquí.
