@@ -6,7 +6,7 @@ description: >
   diseñar, arreglar o estilizar tablas profesionales.
   Use for LaTeX tables: booktabs, tabularray, longtable, multirow, siunitx S
   columns and table layout.
-version: 0.3.0
+version: 0.3.1
 requires: [latex-super-skills]
 related: [latex-math]
 sources: [tabularray, siunitx, latex-companion, texlive-local, tex-se]

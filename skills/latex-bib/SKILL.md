@@ -6,7 +6,7 @@ description: >
   Úsala para montar o arreglar citas y referencias.
   Use for LaTeX bibliography: biblatex, biber, BibTeX, .bib files, citation
   styles and reference managers.
-version: 0.3.0
+version: 0.3.1
 requires: [latex-super-skills]
 related: [latex-core]
 sources: [biblatex, biber, jabref, zotero, tex-se]

@@ -6,7 +6,7 @@ description: >
   plantillas oficiales y PDF/A para depósito.
   Use for theses and long documents: book/memoir/KOMA classes, front matter,
   chapters, bibliography, official templates and PDF/A deposit.
-version: 0.3.0
+version: 0.3.1
 requires: [latex-super-skills]
 related: [latex-core, latex-bib, latex-paper]
 sources: [memoir, koma-script, biblatex, biber, latex-project-docs, texlive-local]

@@ -8,7 +8,7 @@ description: >
   thesis, papers, beamer, fonts, accessible PDF, package selection or compile
   errors. Triggers: latex, tex, pdflatex, lualatex, xelatex, tectonic, amsmath,
   tikz, biblatex, tabularray, overleaf, documento, artículo, tesis, plantilla.
-version: 0.3.0
+version: 0.3.1
 domain: router
 requires: []
 related: [latex-core, latex-math, latex-tables, latex-bib, latex-graphics, latex-debug, latex-beamer, latex-thesis, latex-paper]
