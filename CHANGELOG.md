@@ -8,6 +8,15 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- MCP: `kb_search`/`kb_get`/`kb_cite` degradan a las referencias empaquetadas
+  cuando no hay índice, igual que el CLI (G-02).
+- `eval --strict` falla cuando la cobertura de casos evaluables es menor que
+  `[eval].min_coverage` (G-02).
+- `audit` funciona en el tarball de release: si `docs/public` no está, avisa y
+  omite el manifiesto en vez de fallar (G-02).
+
+### Corregido
+
 - Instalación: todos los targets instalan el pack en una ruta estable y los
   adapters reciben la ruta real (`{{SKILL_ROOT}}` resuelto), de modo que las
   instrucciones ya no apuntan a un `SKILL.md` inexistente; Cursor y Copilot
