@@ -334,6 +334,28 @@ def test_redact_url_hides_userinfo():
     assert "secret" not in fetch._redact_text("fatal: unable to access 'https://u:secret@host/x'")
 
 
+def test_redact_url_hides_query_tokens():
+    assert (
+        fetch._redact_url("https://host/path?token=secret")
+        == "https://host/path?token=***"
+    )
+    assert (
+        fetch._redact_url("https://host/p?access_token=a&api_key=b&ok=1")
+        == "https://host/p?access_token=***&api_key=***&ok=1"
+    )
+    assert (
+        fetch._redact_url("https://u:p@ss@host/x?token=abc&sig=zz")
+        == "https://***@host/x?token=***&sig=***"
+    )
+    assert fetch._redact_text("https://u:p@ss@host/x") == "https://***@host/x"
+    assert "secret" not in fetch._redact_text("https://host/p?token=secret")
+
+
+def test_redact_error_removes_password_outside_url():
+    text = "InvalidURL: nonnumeric port: 'supersecret@'"
+    assert "supersecret" not in fetch.redact_error(text, "https://user:supersecret@/x")
+
+
 def test_git_fetch_redacts_credentials_in_lock(cfg, tmp_path):
     repo = _git_repo(tmp_path)
     source = _source(id="fixture-git", fetch="git", url=f"file://user:supersecret@{repo}")

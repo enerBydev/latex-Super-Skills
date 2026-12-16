@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -68,23 +69,72 @@ def _suffix(url: str, content_type: str = "") -> str:
     return MIME_SUFFIXES.get(mime, ".bin")
 
 
-_USERINFO_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/@\s]+@")
+#: Parámetros de query que nunca deben llegar al lock ni a un mensaje de error.
+SENSITIVE_QUERY_PARAMS = (
+    "token",
+    "access_token",
+    "key",
+    "api_key",
+    "secret",
+    "password",
+    "sig",
+)
+_USERINFO_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)([^/\s]*@)")
+_QUERY_SECRET_RE = re.compile(
+    r"(?i)([?&](?:" + "|".join(SENSITIVE_QUERY_PARAMS) + r")=)[^&#\s'\"]*"
+)
+
+
+def _redact_query(query: str) -> str:
+    """Sustituye por *** el valor de los parámetros sensibles, sin tocar el resto."""
+    if not query:
+        return query
+    return _QUERY_SECRET_RE.sub(r"\1***", "?" + query)[1:]
 
 
 def _redact_url(url: str) -> str:
-    """Oculta credenciales embebidas (userinfo) antes de escribir el lock o un error."""
-    parts = urllib.parse.urlsplit(url)
-    if "@" not in parts.netloc:
-        return url
-    netloc = "***@" + parts.netloc.rsplit("@", 1)[1]
+    """Oculta userinfo y parámetros sensibles antes de escribir el lock o un error."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return _redact_text(url)
+    netloc = parts.netloc
+    if "@" in netloc:
+        # rsplit: una contraseña puede contener '@' (u:p@ss@host).
+        netloc = "***@" + netloc.rsplit("@", 1)[1]
     return urllib.parse.urlunsplit(
-        (parts.scheme, netloc, parts.path, parts.query, parts.fragment)
+        (parts.scheme, netloc, parts.path, _redact_query(parts.query), parts.fragment)
     )
 
 
 def _redact_text(text: str) -> str:
-    """Redacta userinfo en URLs que aparecen dentro de mensajes de git."""
-    return _USERINFO_RE.sub(r"\1***@", text)
+    """Redacta userinfo y tokens de query en URLs dentro de un mensaje."""
+
+    def _authority(match: re.Match) -> str:
+        return match.group(1) + "***@" + match.group(2).rsplit("@", 1)[1]
+
+    return _QUERY_SECRET_RE.sub(r"\1***", _USERINFO_RE.sub(_authority, text))
+
+
+def redact_error(text: str, url: str = "") -> str:
+    """Sanitiza el texto de una excepción antes de guardarlo en el lock.
+
+    Además de las URLs embebidas, borra la contraseña de `url`: algunos errores
+    (p. ej. InvalidURL) la citan fuera de cualquier URL.
+    """
+    if url:
+        try:
+            parts = urllib.parse.urlsplit(url)
+        except ValueError:
+            parts = None
+        if parts is not None:
+            text = text.replace(url, _redact_url(url))
+            password = parts.password or ""
+            if password:
+                text = text.replace(password, "***")
+                if parts.username:
+                    text = text.replace(f"{parts.username}:{password}", "***")
+    return _redact_text(text)
 
 
 def _header(headers: dict, name: str) -> str:
@@ -96,9 +146,9 @@ def _header(headers: dict, name: str) -> str:
 
 
 def _http_get(url: str, headers: dict, timeout: int, max_bytes: int):
-    request = urllib.request.Request(url, headers=headers)
     shown = _redact_url(url)
     try:
+        request = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(request, timeout=timeout) as response:
             length = response.headers.get("Content-Length")
             if length and int(length) > max_bytes:
@@ -115,6 +165,10 @@ def _http_get(url: str, headers: dict, timeout: int, max_bytes: int):
         raise FetchError(
             f"no se pudo descargar {shown}: {_redact_text(str(exc.reason))}"
         ) from exc
+    except (http.client.HTTPException, ValueError) as exc:
+        # El mensaje crudo puede citar la contraseña como puerto ("supersecret@"):
+        # solo se expone la URL ya redactada.
+        raise FetchError(f"URL inválida o respuesta mal formada: {shown}") from exc
 
 
 def _cached_file(cfg: config.Config, entry: dict) -> Path | None:

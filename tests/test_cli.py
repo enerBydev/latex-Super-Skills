@@ -300,6 +300,63 @@ def test_eval_reports_coverage_and_quality_warning(cli, project):
     assert data["summary"]["quality_warning"]
 
 
+def test_sync_redacts_query_token_in_lock(cli, project):
+    doc = project / "corpus" / "raw" / "fixture-doc" / "manual.txt"
+    registry_path = project / "sources" / "registry.toml"
+    registry_path.write_text(
+        registry_path.read_text(encoding="utf-8")
+        + f"""
+[[source]]
+id = "fixture-token"
+title = "Fixture token"
+kind = "official-doc"
+url = "file://{doc}?token=supersecret"
+license = "CC-BY-4.0"
+priority = "P2"
+update = "monthly"
+fetch = "http"
+""",
+        encoding="utf-8",
+    )
+
+    _json(cli(project, "sync", "--source", "fixture-token", "--json"))
+
+    lock_text = (project / "sources" / "sources.lock.json").read_text(encoding="utf-8")
+    assert "supersecret" not in lock_text
+    entry = json.loads(lock_text)["sources"]["fixture-token"]
+    assert entry["url"].endswith("?token=***")
+    assert entry["status"] == "fetched"
+
+
+def test_sync_malformed_url_error_is_redacted(cli, project):
+    registry_path = project / "sources" / "registry.toml"
+    registry_path.write_text(
+        registry_path.read_text(encoding="utf-8")
+        + """
+[[source]]
+id = "fixture-malformed"
+title = "Fixture malformed"
+kind = "official-doc"
+url = "https://user:supersecret@/x"
+license = "CC-BY-4.0"
+priority = "P2"
+update = "monthly"
+fetch = "http"
+""",
+        encoding="utf-8",
+    )
+
+    data = _json(cli(project, "sync", "--source", "fixture-malformed", "--json"))
+
+    assert data["results"][0]["status"] == "error"
+    assert "supersecret" not in data["results"][0]["detail"]
+    lock_text = (project / "sources" / "sources.lock.json").read_text(encoding="utf-8")
+    assert "supersecret" not in lock_text
+    entry = json.loads(lock_text)["sources"]["fixture-malformed"]
+    assert entry["status"] == "error"
+    assert "***@" in entry["error"]
+
+
 def test_negative_limit_is_rejected(cli, project):
     for command in ("sync", "index"):
         proc = cli(project, command, "--limit", "-1")

@@ -416,12 +416,13 @@ def cmd_sync(cfg, args, _trace) -> int:
             )
         except Exception as exc:  # noqa: BLE001 - una fuente no tumba el sync
             errors += 1
-            results.append({"id": src.id, "status": "error", "detail": str(exc)})
+            detail = fetch.redact_error(str(exc), src.url)
+            results.append({"id": src.id, "status": "error", "detail": detail})
             if not args.check:
                 lock["sources"][src.id] = {
                     **(entry or {}),
                     "status": "error",
-                    "error": str(exc),
+                    "error": detail,
                     "checked_at": config.iso_now(),
                 }
             continue
