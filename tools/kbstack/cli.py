@@ -490,7 +490,11 @@ def cmd_index(cfg, args, _trace) -> int:
                     f"({d['pruned']['chunks']} chunks) eliminados."
                 )
                 if d.get("pruned", {}).get("documents")
-                else None
+                else (
+                    print(f"  Poda: omitida ({d['pruning']['reason']}).")
+                    if not d.get("pruning", {}).get("applied", True)
+                    else None
+                )
             ),
             [print(f"  ERROR {item['doc_id']}: {item['error']}") for item in d["errors"]],
             [print(f"  AVISO {warning}") for warning in d.get("warnings", [])],

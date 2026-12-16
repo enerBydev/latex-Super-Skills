@@ -125,6 +125,36 @@ def collect_candidates(
     return candidates
 
 
+def _candidate_set_truncated(
+    sources: list[registry.Source],
+    lock: dict,
+    only: set[str] | None,
+    local_limit: int | None,
+) -> bool:
+    """True si el conjunto de candidatos es parcial y no debe podar el índice.
+
+    `--source` filtra a propósito, y los límites locales (explícito, del lock o
+    el default) pueden dejar fuera documentos que sí están en disco: podar en
+    esos casos borraría documentos válidos.
+    """
+    if only is not None:
+        return True
+    for src in sources:
+        entry = lock["sources"].get(src.id) or {}
+        if entry.get("origin") != "local":
+            continue
+        root_value = entry.get("root")
+        if not root_value or not Path(root_value).is_dir():
+            continue
+        limit = local_limit if local_limit is not None else entry.get("limit")
+        if limit is None:
+            limit = fetch.DEFAULT_LOCAL_LIMIT
+        available = fetch.local_files(Path(root_value), src.local_glob, limit=None)
+        if limit and len(available) > limit:
+            return True
+    return False
+
+
 def build_index(
     cfg: config.Config,
     only: set[str] | None = None,
@@ -140,6 +170,7 @@ def build_index(
     sources = registry.load_registry(cfg)
     lock = registry.load_lock(cfg)
     candidates = collect_candidates(cfg, sources, lock, only=only, local_limit=local_limit)
+    truncated = _candidate_set_truncated(sources, lock, only=only, local_limit=local_limit)
     cfg.corpus_dir.joinpath("text").mkdir(parents=True, exist_ok=True)
     conn = store.connect(cfg)
     counts: dict = {
@@ -148,6 +179,10 @@ def build_index(
         "chunks": 0,
         "skipped": 0,
         "pruned": {"documents": 0, "chunks": 0},
+        "pruning": {
+            "applied": not truncated,
+            "reason": "conjunto de candidatos truncado" if truncated else "",
+        },
         "errors": [],
         "warnings": [],
     }
@@ -195,7 +230,7 @@ def build_index(
                 counts["errors"].append(
                     {"doc_id": candidate.doc_id, "error": f"{type(exc).__name__}: {exc}"}
                 )
-        if only is None:
+        if not truncated:
             # Una indexación completa refleja el corpus actual: lo que ya no es
             # candidato (archivo borrado, repo re-fetch con menos documentos) se
             # poda también del índice para que no siga siendo buscable.

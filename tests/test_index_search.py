@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
-from kbstack import fetch, index, registry, search, store
+from kbstack import config, fetch, index, registry, search, store
 
 
 def test_build_index(indexed):
@@ -142,6 +143,7 @@ def test_reindex_prunes_documents_no_longer_in_corpus(cfg, indexed):
     (cfg.root / "corpus" / "raw" / "fixture-doc" / "manual.txt").unlink()
 
     counts = index.build_index(cfg)
+    assert counts["pruning"]["applied"] is True
     assert counts["pruned"]["documents"] == 1
     assert counts["pruned"]["chunks"] >= 1
     assert counts["errors"] == []
@@ -192,6 +194,7 @@ def test_reindex_prunes_embeddings_of_removed_chunks(cfg, indexed):
 
 def test_partial_reindex_does_not_prune_other_documents(cfg, indexed):
     counts = index.build_index(cfg, only={"fixture-doc"})
+    assert counts["pruning"]["applied"] is False
     assert counts["pruned"] == {"documents": 0, "chunks": 0}
     conn = store.connect_readonly(cfg)
     try:
@@ -201,3 +204,64 @@ def test_partial_reindex_does_not_prune_other_documents(cfg, indexed):
         )
     finally:
         conn.close()
+
+
+
+def _local_root(cfg) -> Path:
+    return Path(registry.load_lock(cfg)["sources"]["fixture-local"]["root"])
+
+
+def test_reindex_with_lock_limit_does_not_prune(cfg, project):
+    root = _local_root(cfg)
+    for name in ("a.txt", "b.txt"):
+        (root / name).write_text("contenido local\n", encoding="utf-8")
+    index.build_index(cfg, local_limit=0)
+
+    lock = registry.load_lock(cfg)
+    lock["sources"]["fixture-local"]["limit"] = 1
+    registry.save_lock(cfg, lock)
+
+    counts = index.build_index(cfg)
+    assert counts["pruning"]["applied"] is False
+    assert counts["pruned"] == {"documents": 0, "chunks": 0}
+
+    conn = store.connect_readonly(cfg)
+    try:
+        local_ids = [
+            document["doc_id"]
+            for document in store.list_documents(conn)
+            if document["doc_id"].startswith("texlive-local/")
+        ]
+        assert len(local_ids) == 3
+    finally:
+        conn.close()
+
+
+def test_cli_index_limit_does_not_prune(cli, project):
+    lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
+    root = Path(lock["sources"]["fixture-local"]["root"])
+    (root / "a.txt").write_text("contenido local\n", encoding="utf-8")
+
+    first = json.loads(cli(project, "index", "--limit", "0", "--json").stdout)
+    assert first["pruned"] == {"documents": 0, "chunks": 0}
+
+    counts = json.loads(cli(project, "index", "--limit", "1", "--json").stdout)
+    assert counts["pruning"]["applied"] is False
+    assert counts["pruned"] == {"documents": 0, "chunks": 0}
+
+    conn = store.connect_readonly(config.load(project))
+    try:
+        local_ids = [
+            document["doc_id"]
+            for document in store.list_documents(conn)
+            if document["doc_id"].startswith("texlive-local/")
+        ]
+        assert len(local_ids) == 2
+    finally:
+        conn.close()
+
+
+def test_repeated_full_reindex_prunes_zero(cfg, indexed):
+    counts = index.build_index(cfg)
+    assert counts["pruning"]["applied"] is True
+    assert counts["pruned"] == {"documents": 0, "chunks": 0}
