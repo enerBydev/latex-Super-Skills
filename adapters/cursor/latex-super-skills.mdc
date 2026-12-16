@@ -4,9 +4,11 @@ globs: ["**/*.tex", "**/*.cls", "**/*.sty", "**/*.bib", "**/latexmkrc", "**/*.dt
 alwaysApply: false
 ---
 
+La skill está en `{{SKILL_ROOT}}`; resuelve rutas desde ahí.
+
 Para tareas LaTeX en este workspace:
 
-1. Lee `SKILL.md` y enruta. Solo `latex-super-skills` está registrada como
+1. Lee `{{SKILL_ROOT}}/SKILL.md` y enruta. Solo `latex-super-skills` está registrada como
    skill: lee los módulos de dominio en `skills/<nombre>/SKILL.md` con la
    herramienta de archivos (máximo dos), no con la herramienta de skills.
 2. `tools/`, `references/` y `skills/` son relativos al directorio de

@@ -5,7 +5,8 @@ son archivos dentro del paquete: léelos en `skills/<nombre>/SKILL.md` con tu
 herramienta de archivos (máximo dos) y no los invoques con la herramienta de
 skills.
 
-Usa `SKILL.md` como router y `references/INDEX.md` como mapa. `tools/`,
+La skill está en `{{SKILL_ROOT}}`. Usa `{{SKILL_ROOT}}/SKILL.md` como router y
+`references/INDEX.md` como mapa. `tools/`,
 `references/` y `skills/` son relativos al directorio de `SKILL.md`. Con shell:
 
 ```bash

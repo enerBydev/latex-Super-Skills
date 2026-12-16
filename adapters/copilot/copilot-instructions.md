@@ -2,7 +2,9 @@
 
 Para cualquier tarea de LaTeX:
 
-- Enruta con `SKILL.md`; solo `latex-super-skills` está registrada como
+- La skill está en `{{SKILL_ROOT}}`; `tools/`, `references/` y `skills/` se
+  resuelven desde ahí.
+- Enruta con `{{SKILL_ROOT}}/SKILL.md`; solo `latex-super-skills` está registrada como
   skill. Lee como máximo dos módulos de dominio desde
   `skills/<nombre>/SKILL.md` con la herramienta de archivos, no con la
   herramienta de skills.

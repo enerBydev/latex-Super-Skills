@@ -4,7 +4,9 @@ Actúa como experto LaTeX apoyándote en esta Super Skill. Solo
 `latex-super-skills` está registrada como skill; los módulos de dominio son
 archivos que se leen desde `skills/<nombre>/SKILL.md`, no skills separadas.
 
-- Router: `SKILL.md`. Lee como máximo dos módulos de `skills/` con tu
+La skill está instalada en `{{SKILL_ROOT}}`.
+
+- Router: `{{SKILL_ROOT}}/SKILL.md`. Lee como máximo dos módulos de `skills/` con tu
   herramienta de archivos; no llames a la herramienta de skills con
   `latex-core`, `latex-thesis`, etc.
 - `tools/`, `references/` y `skills/` son relativos al directorio de
