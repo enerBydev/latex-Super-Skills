@@ -8,6 +8,12 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- Referencias y módulo de tablas: las recetas `tblr` con columna `S` cargan
+  `siunitx` (`\UseTblrLibrary{siunitx}`) y llevan la cabecera entre llaves;
+  un test de compilación las cubre (G-03).
+
+### Corregido
+
 - Versión: `VERSION` es la única fuente; `__version__` la deriva (falla en voz
   alta si falta), frontmatter de router y módulos alineado, README y Makefile
   sin duplicados ni versiones obsoletas (F-06).
