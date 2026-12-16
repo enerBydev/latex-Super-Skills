@@ -6,6 +6,12 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Corregido
+
+- Versión: `VERSION` es la única fuente; `__version__` la deriva (falla en voz
+  alta si falta), frontmatter de router y módulos alineado, README y Makefile
+  sin duplicados ni versiones obsoletas (F-06).
+
 ### Añadido
 
 - Referencias: caso verificado de KOMA-Script + babel español (`numbers=noenddot`
