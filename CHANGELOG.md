@@ -8,6 +8,13 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- CLI/MCP encuentran la raíz del pack desde cualquier directorio (con aviso),
+  `status` ya no marca `fresh` fuentes cuyo corpus no existe, `manual` no se
+  descarga por HTTP (`api` se marca no soportado) y `--limit 0` significa “sin
+  tope” también al indexar (G-04).
+
+### Corregido
+
 - MCP: `kb_search`/`kb_get`/`kb_cite` degradan a las referencias empaquetadas
   cuando no hay índice, igual que el CLI (G-02).
 - `eval --strict` falla cuando la cobertura de casos evaluables es menor que
