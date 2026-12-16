@@ -8,6 +8,13 @@ versionado [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- Búsqueda: si el índice no devuelve nada, se consultan las referencias
+  empaquetadas (CLI y MCP), sin alterar el ranking de los aciertos indexados;
+  `index` poda documentos obsoletos solo cuando el conjunto de candidatos
+  está completo (G-05).
+
+### Corregido
+
 - CLI/MCP encuentran la raíz del pack desde cualquier directorio (con aviso),
   `status` ya no marca `fresh` fuentes cuyo corpus no existe, `manual` no se
   descarga por HTTP (`api` se marca no soportado) y `--limit 0` significa “sin
