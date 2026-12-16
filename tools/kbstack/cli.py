@@ -992,6 +992,17 @@ HANDLERS = {
 }
 
 
+def _non_negative_int(value: str) -> int:
+    """Tipo argparse para --limit: rechaza negativos en vez de truncar la lista."""
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"entero no válido: {value!r}") from exc
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"debe ser >= 0 (recibido {number})")
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="latexkb",
@@ -1008,12 +1019,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--local", action="store_true", help="solo fuentes locales de TeX Live")
     p.add_argument("--source", action="append", help="ID de fuente (repetible)")
     p.add_argument("--check", action="store_true", help="comprueba cambios sin escribir")
-    p.add_argument("--limit", type=int, default=None, help="máximo de archivos locales")
+    p.add_argument(
+        "--limit",
+        type=_non_negative_int,
+        default=None,
+        help="máximo de archivos (local o git; 0 = sin tope)",
+    )
     p.add_argument("--strict", action="store_true", help="falla si alguna fuente da error")
     p = sub.add_parser("index", parents=[common], help="construye el índice FTS5")
     p.add_argument("--source", action="append", help="indexa solo estos IDs")
     p.add_argument("--force", action="store_true", help="reindexa aunque no cambie el hash")
-    p.add_argument("--limit", type=int, default=None, help="máximo de archivos locales")
+    p.add_argument(
+        "--limit",
+        type=_non_negative_int,
+        default=None,
+        help="máximo de archivos locales (0 = sin tope)",
+    )
     p.add_argument(
         "--embeddings",
         action="store_true",

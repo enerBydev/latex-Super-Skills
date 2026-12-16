@@ -300,6 +300,13 @@ def test_eval_reports_coverage_and_quality_warning(cli, project):
     assert data["summary"]["quality_warning"]
 
 
+def test_negative_limit_is_rejected(cli, project):
+    for command in ("sync", "index"):
+        proc = cli(project, command, "--limit", "-1")
+        assert proc.returncode == 2
+        assert ">= 0" in proc.stderr
+
+
 def test_invalid_root_returns_2(cli, tmp_path):
     proc = cli(tmp_path, "version")
     assert proc.returncode == 2

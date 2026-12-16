@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import http.server
+import json
+import os
 import subprocess
 import threading
 from pathlib import Path
@@ -319,6 +321,92 @@ def test_git_fetch_invalid_url(cfg):
     source = _source(id="fixture-git", fetch="git", url="file:///no/existe/repo")
     with pytest.raises(fetch.FetchError):
         fetch.fetch_source(cfg, source, None)
+
+
+def test_redact_url_hides_userinfo():
+    assert (
+        fetch._redact_url("https://user:secret@example.org/doc")
+        == "https://***@example.org/doc"
+    )
+    assert fetch._redact_url("file://user:secret@/tmp/x") == "file://***@/tmp/x"
+    assert fetch._redact_url("https://token@example.org/doc") == "https://***@example.org/doc"
+    assert fetch._redact_url("https://example.org/doc") == "https://example.org/doc"
+    assert "secret" not in fetch._redact_text("fatal: unable to access 'https://u:secret@host/x'")
+
+
+def test_git_fetch_redacts_credentials_in_lock(cfg, tmp_path):
+    repo = _git_repo(tmp_path)
+    source = _source(id="fixture-git", fetch="git", url=f"file://user:supersecret@{repo}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "fetched"
+    assert "supersecret" not in json.dumps(result.extra)
+    assert "***@" in result.extra["url"]
+
+
+def test_http_fetch_redacts_credentials_in_lock(cfg, tmp_path):
+    local = tmp_path / "local.txt"
+    local.write_text("hola", encoding="utf-8")
+    source = _source(url=f"file://user:supersecret@{local}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "fetched"
+    assert "supersecret" not in json.dumps(result.extra)
+    assert result.extra["url"] == f"file://***@{local}"
+
+
+def test_git_fetch_skips_non_utf8_filenames(cfg, tmp_path):
+    repo = _git_repo(tmp_path)
+    (repo / os.fsdecode(b"bad-\xff.md")).write_text("x", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "nombre raro"], cwd=repo, check=True)
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "fetched"
+    assert result.extra["files"] == 4
+    assert result.extra["skipped_files"] == 1
+    assert "no UTF-8" in result.detail
+    copied = [path.name for path in (cfg.root / result.path).rglob("*") if path.is_file()]
+    assert all("bad-" not in name for name in copied)
+
+
+def test_git_empty_repo_is_skipped(cfg, tmp_path):
+    repo = tmp_path / "empty-origin"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    source = _source(id="fixture-git", fetch="git", url=f"file://{repo}")
+
+    result = fetch.fetch_source(cfg, source, None)
+
+    assert result.status == "skipped"
+    assert "sin commits" in result.detail
+    assert result.extra["status"] == "skipped"
+    assert not (cfg.corpus_dir / "raw" / source.id).exists()
+
+    check = fetch.fetch_source(cfg, source, None, check_only=True)
+    assert check.status == "skipped"
+    assert "sin commits" in check.detail
+
+
+def test_git_negative_limit_is_rejected(cfg):
+    source = _source(id="fixture-git", fetch="git", url="file:///no/existe")
+    with pytest.raises(fetch.FetchError, match="limit"):
+        fetch.fetch_source(cfg, source, None, limit=-1)
+
+
+def test_git_invalid_url_error_is_redacted(cfg):
+    source = _source(
+        id="fixture-git", fetch="git", url="file://user:supersecret@/no/existe/repo"
+    )
+    with pytest.raises(fetch.FetchError) as excinfo:
+        fetch.fetch_source(cfg, source, None)
+    message = str(excinfo.value)
+    assert "supersecret" not in message
+    assert "***@" in message
 
 
 def test_git_fetch_timeout(cfg, tmp_path, monkeypatch):
