@@ -149,3 +149,22 @@ def test_indexed_unknown_id_falls_back_to_bundled(cli, project):
     assert proc.returncode == 1
     assert "no indexado" in proc.stderr
     assert "no hay índice" not in proc.stderr
+
+
+
+def test_search_with_unrelated_index_falls_back_to_bundled(cli, project):
+    """Un índice que no cubre la consulta no debe ocultar las referencias del pack."""
+    manual = project / "corpus" / "raw" / "fixture-doc" / "manual.txt"
+    manual.write_text(
+        "Python packaging notes: wheels, virtual environments and nothing else.\n",
+        encoding="utf-8",
+    )
+    _json(cli(project, "index", "--json"))
+
+    data = _json(cli(project, "search", "tabularray", "--json"))
+    assert data["mode"] == "bundled"
+    assert data["source"] == "bundled"
+    assert data["fallback"] == "fts"
+    assert data["count"] == len(data["results"]) >= 1
+    assert any(row["doc_id"] == "ref-00-fixture" for row in data["results"])
+    assert all(row["source"] == "bundled" for row in data["results"])

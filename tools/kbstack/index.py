@@ -147,6 +147,7 @@ def build_index(
         "documents": 0,
         "chunks": 0,
         "skipped": 0,
+        "pruned": {"documents": 0, "chunks": 0},
         "errors": [],
         "warnings": [],
     }
@@ -194,6 +195,21 @@ def build_index(
                 counts["errors"].append(
                     {"doc_id": candidate.doc_id, "error": f"{type(exc).__name__}: {exc}"}
                 )
+        if only is None:
+            # Una indexación completa refleja el corpus actual: lo que ya no es
+            # candidato (archivo borrado, repo re-fetch con menos documentos) se
+            # poda también del índice para que no siga siendo buscable.
+            keep = {candidate.doc_id for candidate in candidates}
+            stale = [
+                document["doc_id"]
+                for document in store.list_documents(conn)
+                if document["doc_id"] not in keep
+            ]
+            if stale:
+                with conn:
+                    for doc_id in stale:
+                        counts["pruned"]["chunks"] += store.delete_document(conn, doc_id)
+                        counts["pruned"]["documents"] += 1
         store.set_meta(conn, "built_at", config.iso_now())
         conn.commit()
         if with_embeddings or embeddings.Settings.from_config(cfg).enabled:

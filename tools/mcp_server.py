@@ -181,15 +181,28 @@ def _call_tool(name: str, arguments: dict) -> dict:
     if name == "kb_search":
         query = str(arguments.get("query", ""))
         limit = int(arguments.get("limit", 8))
+        fallback = False
         conn = _open_index(cfg)
         if conn is None:
             rows = bundled.search_bundled(cfg, query, limit=limit)
+            mode = "bundled"
         else:
             try:
                 rows = search.search(conn, query, limit=limit)
             finally:
                 conn.close()
-        return {"query": arguments.get("query", ""), "results": rows}
+            mode = "fts"
+            if not rows:
+                # Mismo criterio que la CLI: un índice que no cubre la consulta
+                # no debe ocultar lo que sí viaja en el pack.
+                rows = bundled.search_bundled(cfg, query, limit=limit)
+                fallback = True
+                mode = "bundled"
+        payload = {"query": arguments.get("query", ""), "mode": mode, "results": rows}
+        if fallback:
+            payload["source"] = "bundled"
+            payload["fallback"] = "fts"
+        return payload
     if name == "kb_get":
         doc_id = str(arguments["doc_id"])
         section = arguments.get("section")

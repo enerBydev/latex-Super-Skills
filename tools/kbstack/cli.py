@@ -484,6 +484,14 @@ def cmd_index(cfg, args, _trace) -> int:
                 f"Indexados {d['documents']} documentos ({d['chunks']} chunks); "
                 f"{d['skipped']} sin cambios de {d['candidates']} candidatos."
             ),
+            (
+                print(
+                    f"  Poda: {d['pruned']['documents']} documentos obsoletos "
+                    f"({d['pruned']['chunks']} chunks) eliminados."
+                )
+                if d.get("pruned", {}).get("documents")
+                else None
+            ),
             [print(f"  ERROR {item['doc_id']}: {item['error']}") for item in d["errors"]],
             [print(f"  AVISO {warning}") for warning in d.get("warnings", [])],
             (
@@ -564,21 +572,40 @@ def cmd_search(cfg, args, _trace) -> int:
             rows = search.search(conn, args.query, limit=args.limit)
     finally:
         conn.close()
+    attempted = "hybrid" if hybrid else "fts"
+    fallback = None
+    if not rows:
+        # El índice puede existir y no cubrir lo que sí viaja en el pack
+        # (corpus incompleto, fuente retirada, consulta de otra materia):
+        # degradar a las referencias incluidas en vez de devolver vacío.
+        rows = bundled.search_bundled(cfg, args.query, limit=args.limit)
+        fallback = attempted
+    mode = "bundled" if fallback else attempted
     _trace.extra.update(
         {
             "results": len(rows),
             "empty": not rows,
             "documents": len({row["doc_id"] for row in rows}),
+            "fallback": fallback,
         }
     )
     if warning:
         print(f"latexkb: aviso: {warning}", file=sys.stderr)
+    if fallback:
+        print(
+            "latexkb: aviso: el índice no devolvió resultados; "
+            "se buscan las referencias incluidas en el pack",
+            file=sys.stderr,
+        )
     data = {
         "query": args.query,
-        "mode": "hybrid" if hybrid else "fts",
+        "mode": mode,
         "count": len(rows),
         "results": rows,
     }
+    if fallback:
+        data["source"] = "bundled"
+        data["fallback"] = fallback
     if warning:
         data["warning"] = warning
     _emit(data, args.json, _human_search)

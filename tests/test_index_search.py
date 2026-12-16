@@ -130,3 +130,74 @@ def test_build_index_no_chunks(cfg, monkeypatch):
     monkeypatch.setattr(index.normalize, "chunk_text", lambda text: [])
     counts = index.build_index(cfg)
     assert counts["errors"]
+
+
+
+def test_reindex_prunes_documents_no_longer_in_corpus(cfg, indexed):
+    conn = store.connect_readonly(cfg)
+    try:
+        assert "fixture-doc" in {document["doc_id"] for document in store.list_documents(conn)}
+    finally:
+        conn.close()
+    (cfg.root / "corpus" / "raw" / "fixture-doc" / "manual.txt").unlink()
+
+    counts = index.build_index(cfg)
+    assert counts["pruned"]["documents"] == 1
+    assert counts["pruned"]["chunks"] >= 1
+    assert counts["errors"] == []
+
+    conn = store.connect_readonly(cfg)
+    try:
+        doc_ids = {document["doc_id"] for document in store.list_documents(conn)}
+        assert "fixture-doc" not in doc_ids
+        assert not search.search(conn, "tabularray")
+        fts_rows = conn.execute(
+            "SELECT COUNT(*) FROM chunks_fts WHERE doc_id = 'fixture-doc'"
+        ).fetchone()[0]
+        assert fts_rows == 0
+    finally:
+        conn.close()
+
+
+def test_reindex_prunes_embeddings_of_removed_chunks(cfg, indexed):
+    conn = store.connect(cfg)
+    try:
+        chunk_id = conn.execute(
+            "SELECT id FROM chunks WHERE doc_id = 'fixture-doc' ORDER BY id LIMIT 1"
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO chunk_embeddings(chunk_id, model, dim, vector, updated_at) "
+            "VALUES(?, 'toy', 2, X'0000', '')",
+            (chunk_id,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    (cfg.root / "corpus" / "raw" / "fixture-doc" / "manual.txt").unlink()
+
+    counts = index.build_index(cfg)
+    assert counts["pruned"]["documents"] == 1
+
+    conn = store.connect_readonly(cfg)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0] == 0
+        orphan = conn.execute(
+            "SELECT COUNT(*) FROM chunk_embeddings e "
+            "LEFT JOIN chunks c ON c.id = e.chunk_id WHERE c.id IS NULL"
+        ).fetchone()[0]
+        assert orphan == 0
+    finally:
+        conn.close()
+
+
+def test_partial_reindex_does_not_prune_other_documents(cfg, indexed):
+    counts = index.build_index(cfg, only={"fixture-doc"})
+    assert counts["pruned"] == {"documents": 0, "chunks": 0}
+    conn = store.connect_readonly(cfg)
+    try:
+        assert any(
+            document["doc_id"].startswith("texlive-local/")
+            for document in store.list_documents(conn)
+        )
+    finally:
+        conn.close()

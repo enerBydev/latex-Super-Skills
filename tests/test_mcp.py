@@ -380,6 +380,19 @@ def test_mcp_empty_index_falls_back_to_bundled(project):
     assert json.loads(payload["content"][0]["text"])["results"]
 
 
+def test_mcp_index_without_match_falls_back_to_bundled(project):
+    manual = project / "corpus" / "raw" / "fixture-doc" / "manual.txt"
+    manual.write_text("Python packaging notes: wheels only.\n", encoding="utf-8")
+    _index_project(project)
+
+    responses = _run_mcp(project, [_call("kb_search", {"query": "tabularray"})])
+    payload = json.loads(responses[1]["result"]["content"][0]["text"])
+    assert payload["mode"] == "bundled"
+    assert payload["source"] == "bundled"
+    assert payload["fallback"] == "fts"
+    assert any(row["doc_id"] == "ref-00-fixture" for row in payload["results"])
+
+
 def test_mcp_unknown_documents_and_invalid_arguments(project):
     env = {**os.environ, "LATEXKB_ROOT": str(project)}
     subprocess.run(
