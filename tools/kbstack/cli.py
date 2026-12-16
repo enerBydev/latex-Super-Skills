@@ -637,7 +637,7 @@ def cmd_status(cfg, args, _trace) -> int:
                 "kind": src.kind,
                 "priority": src.priority,
                 "update": src.update,
-                "state": registry.source_state(src, entry),
+                "state": registry.source_state(src, entry, cfg.root),
                 "fetched_at": entry.get("fetched_at", ""),
             }
         )

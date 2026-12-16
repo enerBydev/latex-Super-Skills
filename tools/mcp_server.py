@@ -211,7 +211,7 @@ def _call_tool(name: str, arguments: dict) -> dict:
         lock = registry.load_lock(cfg)
         states: dict[str, int] = {}
         for src in sources:
-            state = registry.source_state(src, lock["sources"].get(src.id))
+            state = registry.source_state(src, lock["sources"].get(src.id), cfg.root)
             states[state] = states.get(state, 0) + 1
         return {
             "sources": len(sources),
@@ -243,7 +243,7 @@ def _index_conn(cfg: config.Config):
     return conn
 
 
-def _source_summary(src: registry.Source, entry: dict | None) -> dict:
+def _source_summary(src: registry.Source, entry: dict | None, root: Path) -> dict:
     entry = entry or {}
     return {
         "id": src.id,
@@ -255,7 +255,7 @@ def _source_summary(src: registry.Source, entry: dict | None) -> dict:
         "update": src.update,
         "packaging": src.packaging,
         "tags": list(src.tags),
-        "state": registry.source_state(src, entry),
+        "state": registry.source_state(src, entry, root),
         "fetched_at": entry.get("fetched_at", ""),
         "sha256": entry.get("sha256", ""),
     }
@@ -266,7 +266,7 @@ def _status_payload(cfg: config.Config) -> dict:
     lock = registry.load_lock(cfg)
     states: dict[str, int] = {}
     for src in sources:
-        state = registry.source_state(src, lock["sources"].get(src.id))
+        state = registry.source_state(src, lock["sources"].get(src.id), cfg.root)
         states[state] = states.get(state, 0) + 1
     payload: dict = {
         "server": {"name": "latex-kb", "version": cfg.version},
@@ -298,7 +298,7 @@ def _sources_payload(cfg: config.Config) -> dict:
     lock = registry.load_lock(cfg)
     return {
         "count": len(sources),
-        "sources": [_source_summary(src, lock["sources"].get(src.id)) for src in sources],
+        "sources": [_source_summary(src, lock["sources"].get(src.id), cfg.root) for src in sources],
     }
 
 
@@ -309,7 +309,7 @@ def _source_payload(cfg: config.Config, source_id: str) -> dict:
     lock = registry.load_lock(cfg)
     entry = lock["sources"].get(source_id) or {}
     return {
-        "source": _source_summary(sources[source_id], entry),
+        "source": _source_summary(sources[source_id], entry, cfg.root),
         "lock": entry,
     }
 

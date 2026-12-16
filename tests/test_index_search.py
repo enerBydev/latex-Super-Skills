@@ -83,10 +83,13 @@ def test_local_limit_precedence(cfg, monkeypatch):
     entry["limit"] = 1
     assert len(index.collect_candidates(cfg, sources, lock, only=only)) == 1
     assert len(index.collect_candidates(cfg, sources, lock, only=only, local_limit=0)) == 3
+    # Un 0 guardado en el lock también significa sin tope (no cae al default).
+    entry["limit"] = 0
+    monkeypatch.setattr(fetch, "DEFAULT_LOCAL_LIMIT", 1)
+    assert len(index.collect_candidates(cfg, sources, lock, only=only)) == 3
     # Sin límite guardado se aplica el default calibrado.
     del entry["limit"]
-    monkeypatch.setattr(fetch, "DEFAULT_LOCAL_LIMIT", 2)
-    assert len(index.collect_candidates(cfg, sources, lock, only=only)) == 2
+    assert len(index.collect_candidates(cfg, sources, lock, only=only)) == 1
 
 def test_dedupe_docs_preserves_order():
     rows = [{"doc_id": "a"}, {"doc_id": "b"}, {"doc_id": "a"}]

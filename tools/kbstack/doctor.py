@@ -57,7 +57,7 @@ def run(cfg: config.Config) -> dict:
             f"{len(lock['sources'])} entradas"
             + (f", {len(unknown)} huérfanas" if unknown else ""),
         )
-        states = [registry.source_state(src, lock["sources"].get(src.id)) for src in sources]
+        states = [registry.source_state(src, lock["sources"].get(src.id), cfg.root) for src in sources]
         stale = states.count("stale")
         missing = states.count("missing")
         if stale or missing:

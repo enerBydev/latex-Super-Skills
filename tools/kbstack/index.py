@@ -51,11 +51,14 @@ def collect_candidates(
             root = Path(root_value)
             if not root.is_dir():
                 continue
-            limit = (
-                local_limit
-                if local_limit is not None
-                else entry.get("limit") or fetch.DEFAULT_LOCAL_LIMIT
-            )
+            # Precedencia: --limit explícito > límite del lock > default.
+            # 0 es un valor válido (= sin tope) y no debe caer al default.
+            if local_limit is not None:
+                limit = local_limit
+            elif entry.get("limit") is not None:
+                limit = entry["limit"]
+            else:
+                limit = fetch.DEFAULT_LOCAL_LIMIT
             for path in fetch.local_files(root, src.local_glob, limit=limit):
                 relative = path.relative_to(root).as_posix()
                 candidates.append(

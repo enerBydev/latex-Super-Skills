@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import os
+import sys
 import tomllib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 DEFAULT_VERSION = "0.0.0"
+
+#: Raíz de la skill/paquete: tools/kbstack/config.py -> repo o skill instalada.
+#: Se usa como último recurso cuando el cwd no está dentro de un proyecto, para
+#: que `cd /tmp && python3 <pack>/tools/kb.py ...` y el arranque del MCP funcionen.
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 
 
 class ConfigError(RuntimeError):
@@ -69,7 +75,14 @@ class Config:
 
 
 def find_root(start: Path | None = None) -> Path:
-    """Localiza la raíz del proyecto (kb.toml) respetando LATEXKB_ROOT."""
+    """Localiza la raíz del proyecto (kb.toml) respetando LATEXKB_ROOT.
+
+    Orden de precedencia: LATEXKB_ROOT, --root (o `start`), kb.toml hacia
+    arriba desde el cwd y, solo si no se indicó una raíz explícita, la raíz del
+    paquete (PACKAGE_ROOT). El último recurso permite ejecutar el CLI desde
+    cualquier directorio y arrancar el servidor MCP fuera del repo; se avisa por
+    stderr para que la raíz usada nunca sea silenciosa.
+    """
     env = os.environ.get("LATEXKB_ROOT")
     if env:
         root = Path(env).expanduser().resolve()
@@ -80,6 +93,15 @@ def find_root(start: Path | None = None) -> Path:
     for candidate in (here, *here.parents):
         if (candidate / "kb.toml").is_file():
             return candidate
+    if start is not None:
+        raise ConfigError(f"--root no contiene kb.toml: {here}")
+    if (PACKAGE_ROOT / "kb.toml").is_file():
+        print(
+            f"latexkb: aviso: no hay kb.toml en {here}; "
+            f"usando la raíz de la skill: {PACKAGE_ROOT}",
+            file=sys.stderr,
+        )
+        return PACKAGE_ROOT
     raise ConfigError(
         "No se encontró kb.toml; ejecuta dentro del repo o define LATEXKB_ROOT"
     )

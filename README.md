@@ -125,6 +125,12 @@ una sola rama, sin tags) y solo se copia su documentación indexable (`*.pdf`,
 repositorio nunca se indexa. El lock guarda el commit (`git_commit`) y
 `sync --check` compara el HEAD remoto con `git ls-remote` sin escribir nada.
 
+`fetch = "manual"` no hace ninguna petición de red: `sync` lo omite con un
+detalle claro (los libros y las fuentes que se descargan a mano). `fetch = "api"`
+tampoco descarga HTML: mientras no exista un cliente de API se reporta como
+`unsupported` con su detalle, y el contenido se adquiere a mano. `--limit 0`
+significa sin tope tanto en `sync` (local/git) como en `index`.
+
 ## Instalación en agentes
 
 ```bash

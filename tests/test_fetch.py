@@ -155,6 +155,43 @@ def test_pointer_only_is_skipped(cfg):
     assert "pointer-only" in result.detail
 
 
+def _no_network(*_args, **_kwargs):
+    raise AssertionError("no debe haber I/O de red en este fetch")
+
+
+def test_manual_fetch_is_skipped_without_network(cfg, monkeypatch):
+    monkeypatch.setattr(fetch, "_http_get", _no_network)
+    source = _source(id="manual", fetch="manual", url="https://example.invalid/manual")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "skipped"
+    assert "manual" in result.detail
+    assert result.extra["fetch"] == "manual"
+
+
+def test_api_fetch_is_unsupported_without_network(cfg, monkeypatch):
+    monkeypatch.setattr(fetch, "_http_get", _no_network)
+    source = _source(id="api", fetch="api", url="https://example.invalid/api")
+    result = fetch.fetch_source(cfg, source, None)
+    assert result.status == "unsupported"
+    assert "api" in result.detail
+    assert result.extra["status"] == "unsupported"
+
+
+def test_local_fetch_stores_limit_including_zero(cfg, tmp_path, monkeypatch):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "one.txt").write_text("uno", encoding="utf-8")
+    (docs / "two.txt").write_text("dos", encoding="utf-8")
+    monkeypatch.setenv("TEXMFDOCDIR", str(docs))
+    source = _source(id="local", kind="local", fetch="local", url="texmf://local", local_glob="*.txt")
+    zero = fetch.fetch_source(cfg, source, None, limit=0)
+    assert zero.extra["limit"] == 0
+    assert zero.extra["files"] == 2
+    # Sin --limit no se guarda 0: el índice debe poder aplicar su default.
+    default = fetch.fetch_source(cfg, source, None)
+    assert default.extra["limit"] is None
+
+
 def test_local_texmf(cfg, tmp_path, monkeypatch):
     docs = tmp_path / "docs"
     docs.mkdir()

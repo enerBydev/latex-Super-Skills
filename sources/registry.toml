@@ -385,6 +385,7 @@ priority = "P0"
 update = "weekly"
 fetch = "api"
 tags = ["qa", "community", "troubleshooting"]
+notes = "fetch=\"api\" no está implementado: sync lo marca 'unsupported' sin red y el contenido se descarga a mano. La API de Stack Exchange exige clave y cuota."
 
 [[source]]
 id = "tex-faq"

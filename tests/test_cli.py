@@ -441,6 +441,47 @@ def test_sync_error_is_reported(cli, project):
     assert "roto" in proc.stdout
 
 
+def test_cli_search_from_arbitrary_cwd_uses_skill_root(tmp_path, monkeypatch):
+    """cd /tmp && python3 <pack>/tools/kb.py search ... debe descubrir la raíz del pack."""
+    monkeypatch.delenv("LATEXKB_ROOT", raising=False)
+    repo = Path(__file__).resolve().parents[1]
+    env = {key: value for key, value in os.environ.items() if key != "LATEXKB_ROOT"}
+    proc = subprocess.run(
+        [sys.executable, str(repo / "tools" / "kb.py"), "search", "tabularray", "--json"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=180,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["results"]
+    assert "raíz de la skill" in proc.stderr
+
+
+def test_sync_local_limit_zero_indexes_every_file(project, tmp_path, monkeypatch, capsys):
+    docs = tmp_path / "texmf-docs"
+    docs.mkdir()
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (docs / name).write_text(
+            f"# {name}\n\nContenido de {name} con tabularray.\n", encoding="utf-8"
+        )
+    monkeypatch.setenv("TEXMFDOCDIR", str(docs))
+    monkeypatch.setattr(fetch, "DEFAULT_LOCAL_LIMIT", 1)
+
+    assert cli.main(["sync", "--local", "--limit", "0", "--json"]) == 0
+    capsys.readouterr()
+    lock = json.loads((project / "sources" / "sources.lock.json").read_text(encoding="utf-8"))
+    assert lock["sources"]["fixture-local"]["limit"] == 0
+    assert lock["sources"]["fixture-local"]["files"] == 3
+
+    assert cli.main(["index", "--json"]) == 0
+    counts = json.loads(capsys.readouterr().out)
+    # manual.txt de fixture-doc + los tres archivos locales, sin tope.
+    assert counts["candidates"] == 4
+    assert counts["documents"] == 4
+
+
 def test_metrics_writes_report(cli, project):
     assert cli(project, "metrics").returncode == 0
     assert (project / "reports" / "metrics.json").is_file()

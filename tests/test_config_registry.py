@@ -69,11 +69,28 @@ def test_lock_roundtrip(cfg):
 def test_source_state(cfg):
     sources = {src.id: src for src in registry.load_registry(cfg)}
     doc = sources["fixture-doc"]
-    assert registry.source_state(doc, None) == "missing"
-    assert registry.source_state(doc, {"fetched_at": config.iso_now()}) == "fresh"
-    assert registry.source_state(doc, {"fetched_at": "2020-01-01T00:00:00Z"}) == "stale"
-    assert registry.source_state(sources["fixture-book"], None) == "pointer"
-    assert registry.source_state(sources["fixture-local"], {"origin": "local"}) == "local"
+    path = "corpus/raw/fixture-doc/manual.txt"
+    assert registry.source_state(doc, None, cfg.root) == "missing"
+    assert registry.source_state(doc, {"fetched_at": config.iso_now(), "path": path}, cfg.root) == "fresh"
+    assert (
+        registry.source_state(doc, {"fetched_at": "2020-01-01T00:00:00Z", "path": path}, cfg.root)
+        == "stale"
+    )
+    # Un lock con fetched_at reciente pero sin corpus no es "fresh".
+    assert registry.source_state(doc, {"fetched_at": config.iso_now()}, cfg.root) == "missing"
+    assert (
+        registry.source_state(
+            doc,
+            {"fetched_at": config.iso_now(), "path": "corpus/raw/fixture-doc/ausente.txt"},
+            cfg.root,
+        )
+        == "missing"
+    )
+    assert registry.source_state(sources["fixture-book"], None, cfg.root) == "pointer"
+    local_entry = registry.load_lock(cfg)["sources"]["fixture-local"]
+    assert registry.source_state(sources["fixture-local"], local_entry, cfg.root) == "local"
+    # Sin raíz ni manifiesto no se puede afirmar que la copia local sea válida.
+    assert registry.source_state(sources["fixture-local"], {"origin": "local"}, cfg.root) == "missing"
 
 
 def test_find_root_from_cwd_and_env(project, monkeypatch):
@@ -84,9 +101,25 @@ def test_find_root_from_cwd_and_env(project, monkeypatch):
     assert config.find_root() == project
 
 
+def test_find_root_falls_back_to_package_root(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("LATEXKB_ROOT", raising=False)
+    monkeypatch.chdir(tmp_path)
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "kb.toml").write_text("", encoding="utf-8")
+    monkeypatch.setattr(config, "PACKAGE_ROOT", pack)
+    assert config.find_root() == pack
+    # El aviso deja claro que se está usando la raíz de la skill.
+    assert "raíz de la skill" in capsys.readouterr().err
+    # Un --root explícito nunca cae al fallback del paquete.
+    with pytest.raises(config.ConfigError):
+        config.find_root(tmp_path / "otro")
+
+
 def test_find_root_errors(tmp_path, monkeypatch):
     monkeypatch.delenv("LATEXKB_ROOT", raising=False)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config, "PACKAGE_ROOT", tmp_path / "sin-kb")
     with pytest.raises(config.ConfigError):
         config.find_root()
     monkeypatch.setenv("LATEXKB_ROOT", str(tmp_path / "sin-kb"))
@@ -182,9 +215,9 @@ def test_lock_missing_and_malformed(cfg):
 def test_source_state_skipped_manual_and_invalid_date(cfg):
     sources = {src.id: src for src in registry.load_registry(cfg)}
     doc = sources["fixture-doc"]
-    assert registry.source_state(doc, {"status": "skipped"}) == "skipped"
+    assert registry.source_state(doc, {"status": "skipped"}, cfg.root) == "skipped"
     manual = registry.Source(
         id="m", title="M", kind="official-doc", url="https://x", license="C", update="manual"
     )
-    assert registry.source_state(manual, {"fetched_at": config.iso_now()}) == "manual"
-    assert registry.source_state(doc, {"fetched_at": "ayer"}) == "missing"
+    assert registry.source_state(manual, {"fetched_at": config.iso_now()}, cfg.root) == "manual"
+    assert registry.source_state(doc, {"fetched_at": "ayer"}, cfg.root) == "missing"

@@ -332,6 +332,37 @@ def fetch_source(
             detail="pointer-only: se referencia, no se empaqueta",
             extra={"packaging": "pointer-only"},
         )
+    if src.fetch == "manual":
+        detail = "fetch=manual: adquisición manual; no se hace I/O de red"
+        return FetchResult(
+            status="skipped",
+            source_id=src.id,
+            detail=detail,
+            extra={
+                "status": "skipped",
+                "fetch": "manual",
+                "url": _redact_url(src.url),
+                "detail": detail,
+                "checked_at": config.iso_now(),
+            },
+        )
+    if src.fetch == "api":
+        detail = (
+            "fetch=api no soportado: no hay cliente de API implementado; "
+            "descarga el contenido a mano desde la URL"
+        )
+        return FetchResult(
+            status="unsupported",
+            source_id=src.id,
+            detail=detail,
+            extra={
+                "status": "unsupported",
+                "fetch": "api",
+                "url": _redact_url(src.url),
+                "detail": detail,
+                "checked_at": config.iso_now(),
+            },
+        )
     if src.fetch == "git":
         return _fetch_git(cfg, src, entry, check_only, limit)
 
@@ -449,7 +480,9 @@ def _fetch_local(
             "manifest_sha": manifest,
             "fetched_at": config.iso_now(),
             "status": "local",
-            "limit": limit or 0,
+            # None = no se pidió --limit (el índice aplica su default);
+            # 0 = sin tope explícito.
+            "limit": limit,
         }
     )
     return FetchResult(
